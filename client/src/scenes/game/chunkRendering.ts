@@ -6,7 +6,7 @@ import {
 } from '../../network/WebSocketClient';
 import { worldToScreen } from '../../utils/IsoMath';
 import { CHUNK_SIZE } from '../../utils/Constants';
-import { pickPropForTile, propHash } from '../../theme/spriteMapping';
+import { pickPropForTile, propHash, SHEET_TOWN } from '../../theme/spriteMapping';
 import { TERRAIN_ORIGIN_Y } from '../../theme/isometricAssetGenerator';
 
 const TILE_KEYS: Record<number, string> = {
@@ -60,6 +60,35 @@ function getTownBuildingAt(tileType: number, gridX: number, gridY: number): stri
   return 'town_house_small';
 }
 
+const TOWN_HOUSE_PARTS = [
+  // Blue tiled roof: two rows of three original 16×16 Kenney tiles.
+  { frame: 48, x: 0, y: 0 }, { frame: 49, x: 1, y: 0 }, { frame: 50, x: 2, y: 0 },
+  { frame: 60, x: 0, y: 1 }, { frame: 61, x: 1, y: 1 }, { frame: 62, x: 2, y: 1 },
+  // Stone facade, two windows and a centered wooden door.
+  { frame: 76, x: 0, y: 2 }, { frame: 84, x: 1, y: 2 }, { frame: 76, x: 2, y: 2 },
+  { frame: 77, x: 0, y: 3 }, { frame: 85, x: 1, y: 3 }, { frame: 77, x: 2, y: 3 },
+] as const;
+
+function addKenneyTownHouse(
+  scene: Phaser.Scene,
+  groundX: number,
+  groundY: number,
+): Phaser.GameObjects.Image[] {
+  const scale = 2.5;
+  const tileSize = 16 * scale;
+  const left = groundX - (tileSize * 3) / 2;
+  const top = groundY - tileSize * 4 + 3;
+  const depth = groundY + 3;
+
+  return TOWN_HOUSE_PARTS.map(({ frame, x, y }) => {
+    const part = scene.add.image(left + x * tileSize, top + y * tileSize, SHEET_TOWN, frame);
+    part.setOrigin(0, 0);
+    part.setScale(scale);
+    part.setDepth(depth);
+    return part;
+  });
+}
+
 function buildChunkTiles(
   scene: Phaser.Scene,
   baseX: number,
@@ -99,14 +128,9 @@ function buildChunkTiles(
         renderedTiles.push(prop);
       }
 
-      // Use generated isometric buildings only. The old Tiny Town frame IDs
-      // 36–38 were unverified and displayed unrelated sprites as houses.
-      const buildingKey = getTownBuildingAt(tileType, wx, wy);
-      if (buildingKey) {
-        const building = scene.add.image(screenPos.x, screenPos.y + 3, buildingKey);
-        building.setOrigin(0.5, 1);
-        building.setDepth(screenPos.y + 3);
-        renderedTiles.push(building);
+      // Assemble a complete house from original Kenney Tiny Town tiles.
+      if (getTownBuildingAt(tileType, wx, wy)) {
+        renderedTiles.push(...addKenneyTownHouse(scene, screenPos.x, screenPos.y));
       }
     }
   }
