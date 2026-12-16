@@ -262,6 +262,15 @@ const server = http.createServer(async (req, res) => {
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
   if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:!!(databaseReady && process.env.TELEGRAM_BOT_TOKEN && shopCatalog.some(x=>x.purchasable===true && x.status!=='Скоро')),purchasePolicy:{payer:'room_creator',partnerPrice:0,scope:'one_room_one_case',description:'Одну покупку совершает создатель комнаты; второй участник этой комнаты получает доступ бесплатно.'},items:shopCatalog})); }
+  if (pathname === '/api/my-cases' && req.method === 'GET') {
+    if (!databaseReady) { res.writeHead(503, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({error:'База данных недоступна.'})); }
+    const initData = String(req.headers['x-telegram-init-data'] || '');
+    const verified = validateTelegramInitData(initData);
+    if (!verified) { res.writeHead(401, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({error:'Не удалось подтвердить Telegram-профиль.'})); }
+    const result = await pool.query('SELECT DISTINCT case_id FROM lw_case_entitlements WHERE telegram_user_id=$1 AND room_code IS NULL ORDER BY case_id', [String(verified.user.id)]);
+    res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'});
+    return res.end(JSON.stringify({caseIds:result.rows.map(row=>row.case_id)}));
+  }
   if (pathname === '/api/payment-status' && req.method === 'GET') {
     if (!databaseReady) { res.writeHead(503, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'База данных недоступна.'})); }
     const initData = String(req.headers['x-telegram-init-data'] || '');
