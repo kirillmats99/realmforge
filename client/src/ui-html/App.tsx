@@ -3,7 +3,7 @@ import { useEffect } from 'preact/hooks';
 import { isAuthenticated, isDead, showStatAllocation, showTutorial, openPanels, togglePanel } from '../store/GameStore';
 import { initAudio, setMasterVolume, setSfxVolume, setMusicVolume } from '../systems/AudioSystem';
 import { getSettings } from './panels/SettingsPanel';
-import { LoginScreen } from './screens/LoginScreen';
+import { TelegramLoginScreen } from './screens/LoginScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { DeathOverlay } from './overlays/DeathOverlay';
 import { WeatherOverlay } from './overlays/WeatherOverlay';
@@ -58,7 +58,7 @@ import { StatAllocationModal } from './modals/StatAllocationModal';
 
 /**
  * Root UI component — renders over the Phaser canvas.
- * Shows LoginScreen before auth, game UI after auth.
+ * Uses Telegram Mini App authentication before showing the game.
  */
 export function App() {
   const authed = useComputed(() => isAuthenticated.value);
@@ -80,7 +80,7 @@ export function App() {
     return (
       <>
         <LoadingScreen />
-        <LoginScreen onLogin={() => { /* Phaser GameScene start handled by AuthService */ }} />
+        <TelegramLoginScreen />
       </>
     );
   }
