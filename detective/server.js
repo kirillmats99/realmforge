@@ -158,7 +158,10 @@ wss.on('connection', ws => {
         const rule=evidencePresentationRules[key];
         const answer=rule?rule.answer:genericPresentationResponses[msg.suspect];
         const title=({scene:'Осмотр кабинета',glass:'Бокал',note:'Записка',clocks:'Часы',papers:'Документы',timeline:'Хронология'})[msg.evidenceId];
-        const presentation={suspect:msg.suspect,evidenceId:msg.evidenceId,evidenceTitle:title,tone:rule?rule.tone:'Подозреваемый не видит прямой связи между уликой и собой.',question:rule?rule.question:'Что вы можете сказать об этом материале?',answer,by:player.name,at:Date.now()};
+        const moodByPair={'0:glass':'tense','0:scene':'guarded','1:clocks':'anxious','1:timeline':'angry','2:papers':'guarded','2:note':'tense','3:scene':'tense','3:glass':'controlled','4:timeline':'anxious'};
+        const mood=rule?(moodByPair[key]||'tense'):'guarded';
+        const moodLabels={tense:'Напряжён',guarded:'Закрывается',anxious:'Нервничает',angry:'Раздражён',controlled:'Сдержан'};
+        const presentation={suspect:msg.suspect,evidenceId:msg.evidenceId,evidenceTitle:title,tone:rule?rule.tone:'Подозреваемый не видит прямой связи между уликой и собой.',question:rule?rule.question:'Что вы можете сказать об этом материале?',answer,mood,moodLabel:moodLabels[mood],by:player.name,at:Date.now()};
         room.presentations.push(presentation);
         room.messages.push({system:true,text:player.name+' предъявил(а) улику «'+title+'» подозреваемому.'});
       }
