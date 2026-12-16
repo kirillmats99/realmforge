@@ -216,7 +216,8 @@ function resolvePlayerIdentity(msg) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size, database:databaseReady})); }
+  const requestPath = new URL(req.url, 'http://localhost').pathname.replace(/\\/+$/, '') || '/';
+  if (requestPath === '/health') { res.writeHead(200, {'content-type':'application/json', 'cache-control':'no-store'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size, database:databaseReady})); }
   if (req.url === '/telegram-webhook' && req.method === 'POST') {
     if (!databaseReady) { res.writeHead(503); return res.end('Database unavailable'); }
     if (req.headers['x-telegram-bot-api-secret-token'] !== webhookSecret()) { res.writeHead(403); return res.end('Forbidden'); }
