@@ -24,7 +24,7 @@ const server = http.createServer(async (req, res) => {
       let html=data.toString('utf8');
       html=html.replace(';socket.onopen=', ';window.lastWitnessSocket=socket;socket.onopen=');
       html=html.replace('myId=m.id;', 'myId=m.id;window.lastWitnessPlayerId=myId;');
-      html=html.replace('</body>', '<script src="/voice.js"></script></body>');
+      html=html.replace('</body>', '<script src="/voice.js"></script><script src="/sound.js"></script></body>');
       return res.end(html);
     }
     res.end(data);
