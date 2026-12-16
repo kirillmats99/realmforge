@@ -9,6 +9,11 @@ const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
 const tokenHits = new Map();
 const boardEvidence = new Set(['scene','glass','note','clocks','papers','timeline']);
+const detailInterviewRules = {
+  'clock:gear+dust': {key:'clock', suspect:1, title:'Повторная проверка времени', question:'Вы сказали, что ориентировались на часы в бильярдной. Почему на заводной головке каминных часов свежая царапина, а пыль под ними не нарушена?', answer:'Я не трогал каминные часы. В бильярдной часы действительно отставали, но я этого не заметил. Если время в моих словах не сходится, значит, я ошибся — или кто-то хочет, чтобы вы думали, будто я был в кабинете.'},
+  'papers:seal+tear': {key:'papers', suspect:2, title:'Проверка архивной бумаги', question:'Водяной знак подтверждает происхождение листа, а разрыв совпадает с фрагментом из корзины. Кто имел доступ к этому комплекту документов?', answer:'Доступ был у меня и у Виктора. Но комплект выдавался по журналу. Я не стала бы уничтожать оригинал: если бы хотела скрыть документ, я бы не оставила целый лист прямо под обрывками.'},
+  'glass:cloth+rim': {key:'glass', suspect:0, title:'След на бокале', question:'На бокале остался след помады, а на ножке — синее волокно. Вы узнаёте эти следы или сам бокал?', answer:'Я пользовалась похожими бокалами, но не могу утверждать, что именно этим. Синяя ткань могла быть от салфетки или одежды любого гостя. Не превращайте совпадение в доказательство.'}
+};
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml' };
 
 const server = http.createServer(async (req, res) => {
@@ -32,14 +37,14 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -111,6 +116,23 @@ wss.on('connection', ws => {
       const detail=detailMap[msg.id]&&detailMap[msg.id][msg.detailId];
       if (!clue || !detail) return;
       if (!room.sceneDetails.some(x=>x.id===msg.id&&x.detailId===msg.detailId)) room.sceneDetails.push({id:msg.id,detailId:msg.detailId,...detail,by:player.name,at:Date.now()});
+      for (const [pair,rule] of Object.entries(detailInterviewRules)) {
+        const [scene,details]=pair.split(':');
+        const required=details.split('+');
+        if (scene===msg.id && required.every(id=>room.sceneDetails.some(x=>x.id===scene&&x.detailId===id)) && !room.sceneInterviewUnlocks.includes(rule.key)) {
+          room.sceneInterviewUnlocks.push(rule.key);
+          room.messages.push({system:true,text:'Открыт дополнительный вопрос для допроса: '+rule.title});
+        }
+      }
+      broadcast(room);
+    } else if (msg.type==='interview-ask' && typeof msg.key==='string') {
+      const rule=Object.values(detailInterviewRules).find(x=>x.key===msg.key);
+      if (!rule || !room.sceneInterviewUnlocks.includes(rule.key)) return;
+      const answerId='interview-detail-'+rule.key;
+      if (!room.unlocked.includes(answerId)) {
+        room.unlocked.push(answerId);
+        room.messages.push({system:true,text:player.name+' получил(а) новое показание: '+rule.title});
+      }
       broadcast(room);
     } else if (msg.type==='board-move' && boardEvidence.has(msg.id) && msg.position && Number.isFinite(msg.position.x) && Number.isFinite(msg.position.y)) {
       room.boardPositions[msg.id]={x:Math.max(0,Math.min(780,Math.round(msg.position.x))),y:Math.max(0,Math.min(570,Math.round(msg.position.y)))}; broadcast(room);
@@ -155,7 +177,7 @@ wss.on('connection', ws => {
     } else if (msg.type==='call-end') {
       if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }
     } else if (msg.type==='reset') {
-      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; room.sceneDetails=[]; broadcast(room);
+      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; room.sceneDetails=[]; room.sceneInterviewUnlocks=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
