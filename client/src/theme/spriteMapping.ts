@@ -69,20 +69,20 @@ export const DUNGEON_PROPS: Record<string, { sheet: string; frame: number }> = {
 // === TINY TOWN frame indices (12 cols × 11 rows) ===
 
 // Terrain/vegetation props for world decoration
-export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
+export const WORLD_PROPS: Record<string, { sheet: string; frame: number; texture?: string }> = {
   // Trees
   // Verified against the individual Kenney Tiny Town tiles.
   // The previous frame IDs pointed at neighboring fragments/ground tiles.
   // Frame indices are zero-based: frame 3 = tile_0004 (whole green tree),
   // frame 4 = tile_0005 (whole round green tree), frame 2 = tile_0003 (orange tree).
   // Never use frames 5–8 here: those are partial tree pieces.
-  tree_green_1:    { sheet: SHEET_TOWN, frame: 3 },
-  tree_green_2:    { sheet: SHEET_TOWN, frame: 4 },
-  tree_green_3:    { sheet: SHEET_TOWN, frame: 3 },
-  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 2 },
-  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 2 },
-  tree_fruit:      { sheet: SHEET_TOWN, frame: 4 },
-  tree_pine:       { sheet: SHEET_TOWN, frame: 3 },
+  tree_green_1:    { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_oak' },
+  tree_green_2:    { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_round' },
+  tree_green_3:    { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_oak' },
+  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_autumn' },
+  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_autumn' },
+  tree_fruit:      { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_round' },
+  tree_pine:       { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_pine' },
   // Bushes
   bush_1:          { sheet: SHEET_TOWN, frame: 8 },   // green bush/shrub
   bush_2:          { sheet: SHEET_TOWN, frame: 19 },  // cross-shaped bush
