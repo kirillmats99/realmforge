@@ -73,7 +73,7 @@ wss.on('connection', ws => {
         if (!room.callTimer && !room.callStarted) room.callTimer=setTimeout(()=>startCall(room),45000);
       }
       broadcast(room);
-    } else if (msg.type==='unlock' && typeof msg.id==='string' && msg.id.length<60) {
+    } else if (msg.type==='unlock' && typeof msg.id==='string' && msg.id.length<60 && !msg.id.startsWith('interview-detail-')) {
       if (!room.unlocked.includes(msg.id)) room.unlocked.push(msg.id);
       if (boardEvidence.has(msg.id) && !room.boardPositions[msg.id]) { const n=Object.keys(room.boardPositions).length; room.boardPositions[msg.id]={x:55+(n%3)*315,y:55+Math.floor(n/3)*205}; }
       room.messages.push({system:true,text:player.name+' открыл(а) новый материал расследования.'});
