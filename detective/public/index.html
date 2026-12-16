@@ -177,7 +177,7 @@ $('comicNext').onclick=()=>{
  const btn=$('comicNext'),panel=$('prologue');
  if(btn.disabled)return;
  btn.disabled=true;panel.classList.remove('cinematic-enter');panel.classList.add('cinematic-exit');
- if(window.lastWitnessAudio)window.lastWitnessAudio.effect('page');
+ if(window.lastWitnessAudio){window.lastWitnessAudio.effect('page');if((roomState.sceneIndex||0)===5)window.lastWitnessAudio.effect('impact');}
  comicAdvanceTimer=setTimeout(()=>{send({type:'comic-next'});comicAdvanceTimer=setTimeout(()=>{btn.disabled=false;panel.classList.remove('cinematic-exit')},1800)},360);
 };
 $('lobbyCopy').onclick=async()=>{try{await navigator.clipboard.writeText(roomState.code);$('lobbyCopy').textContent='Код скопирован ✓'}catch{$('lobbyCopy').textContent='Код комнаты: '+roomState.code}};
