@@ -227,6 +227,19 @@ main#game{display:grid;grid-template-columns:230px minmax(0,1fr) 310px;grid-temp
 .crime-scene{width:100%;max-width:100%;}
 @media(max-width:800px){main#game{width:100%;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "nav" "content" "side";gap:0;padding:0;min-width:0}.layout>section,.layout>aside{width:100%;min-width:0;max-width:100%}.layout>aside{display:block}.layout>aside .panel{margin-bottom:12px}.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 12px}.tab{min-width:0;padding:10px;font-size:13px}.tab.active,.tab:hover{transform:none}.hero{min-width:0}.panel{padding:clamp(12px,3vw,17px)}.evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.crime-scene{aspect-ratio:4/3;min-height:0}.scene-zoom-card{width:100%;max-width:100%}}
 @media(max-width:420px){.evidence-grid{grid-template-columns:1fr}.evidence-card{display:grid;grid-template-columns:minmax(0,1fr);}.material-detail{padding:12px}.crime-scene{aspect-ratio:1/1;min-height:0}}
+
+/* Local comic photo sheet: no remote image requests or external SVG <use> dependencies */
+.comic-art{position:relative;overflow:hidden;background:#101114;min-height:130px}
+.comic-frame-image{display:block;width:100%;height:100%;min-height:inherit;aspect-ratio:16/9;background-image:url('/assets/prologue-sheet.webp');background-repeat:no-repeat;background-size:300% 200%;background-position:0 0;filter:contrast(1.08) saturate(.82);transform:scale(1.001)}
+.comic-frame-image[data-art="p1"]{background-position:0 0}
+.comic-frame-image[data-art="p2"]{background-position:50% 0}
+.comic-frame-image[data-art="p3"]{background-position:100% 0}
+.comic-frame-image[data-art="p4"]{background-position:0 100%}
+.comic-frame-image[data-art="p5"]{background-position:50% 100%}
+.comic-frame-image[data-art="p6"]{background-position:100% 100%}
+.comic-panel:nth-child(2) .comic-frame-image{filter:sepia(.14) contrast(1.12)}
+.comic-panel:nth-child(3) .comic-frame-image{filter:contrast(1.16) brightness(.85)}
+.comic-art:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#05060822,transparent 35%,#05060844);box-shadow:inset 0 0 24px #0008}
 </style></head><body>
 <div class="wrap"><header class="brand"><div><small>Детективное бюро · дело 001</small><br><b>◈ ПОСЛЕДНИЙ СВИДЕТЕЛЬ</b></div><div class="status" id="connection">● не подключено</div></header>
 <section id="mainMenu" class="main-menu"><div class="menu-mark">◈</div><div class="eyebrow">Детективное бюро · дело 001</div><h1>ПОСЛЕДНИЙ СВИДЕТЕЛЬ</h1><div class="menu-subtitle">Истина скрывается между строк</div><div class="menu-options"><button class="menu-option" id="menuPlay"><span class="menu-icon">⚑</span><span><b>Играть</b><small>Создать расследование или войти в комнату</small></span><span class="menu-arrow">›</span></button><button class="menu-option" id="menuProfile"><span class="menu-icon">♙</span><span><b>Профиль</b><small>Достижения, карьера и титулы детектива</small></span><span class="menu-arrow">›</span></button><button class="menu-option" id="menuSettings"><span class="menu-icon">⚙</span><span><b>Настройки</b><small>Музыка и звуковые эффекты</small></span><span class="menu-arrow">›</span></button></div><p class="sub" style="font-size:11px;margin-top:28px">Два детектива · Одно дело · Ни одной простой правды</p></section>
@@ -240,10 +253,10 @@ main#game{display:grid;grid-template-columns:230px minmax(0,1fr) 310px;grid-temp
 <div class="comic-top"><span class="eyebrow">ПОСЛЕДНИЙ СВИДЕТЕЛЬ · ГРАФИЧЕСКАЯ ИСТОРИЯ</span><span id="comicCounter">СТРАНИЦА 1 / 6</span></div>
 <header class="comic-page-heading"><span class="comic-chapter" id="comicChapter"></span><h2 id="comicTitle"></h2></header>
 <div class="comic-page" id="comicPage">
-<article class="comic-panel comic-panel-wide"><div class="comic-art"><svg viewBox="0 0 600 340" role="img" aria-label="Кадр комикса"><use id="comicArt1" href="/assets/prologue.svg#p1"></use></svg><span class="comic-sfx" id="comicSfx1"></span></div><div class="comic-panel-copy"><span class="comic-panel-kicker" id="comicKicker1"></span><p id="comicPanelText1"></p><div class="comic-bubble" id="comicBubble1"></div></div></article>
+<article class="comic-panel comic-panel-wide"><div class="comic-art"><div class="comic-frame-image" id="comicArt1" data-art="p1" role="img" aria-label="Кинематографичный кадр комикса"></div><span class="comic-sfx" id="comicSfx1"></span></div><div class="comic-panel-copy"><span class="comic-panel-kicker" id="comicKicker1"></span><p id="comicPanelText1"></p><div class="comic-bubble" id="comicBubble1"></div></div></article>
 <div class="comic-panel-row">
-<article class="comic-panel"><div class="comic-art"><svg viewBox="0 0 600 340" role="img" aria-label="Кадр комикса"><use id="comicArt2" href="/assets/prologue.svg#p2"></use></svg></div><div class="comic-panel-copy"><span class="comic-panel-kicker" id="comicKicker2"></span><p id="comicPanelText2"></p><div class="comic-bubble" id="comicBubble2"></div></div></article>
-<article class="comic-panel"><div class="comic-art"><svg viewBox="0 0 600 340" role="img" aria-label="Кадр комикса"><use id="comicArt3" href="/assets/prologue.svg#p3"></use></svg><span class="comic-sfx" id="comicSfx3"></span></div><div class="comic-panel-copy"><span class="comic-panel-kicker" id="comicKicker3"></span><p id="comicPanelText3"></p><div class="comic-bubble" id="comicBubble3"></div></div></article>
+<article class="comic-panel"><div class="comic-art"><div class="comic-frame-image" id="comicArt2" data-art="p2" role="img" aria-label="Кинематографичный кадр комикса"></div></div><div class="comic-panel-copy"><span class="comic-panel-kicker" id="comicKicker2"></span><p id="comicPanelText2"></p><div class="comic-bubble" id="comicBubble2"></div></div></article>
+<article class="comic-panel"><div class="comic-art"><div class="comic-frame-image" id="comicArt3" data-art="p3" role="img" aria-label="Кинематографичный кадр комикса"></div><span class="comic-sfx" id="comicSfx3"></span></div><div class="comic-panel-copy"><span class="comic-panel-kicker" id="comicKicker3"></span><p id="comicPanelText3"></p><div class="comic-bubble" id="comicBubble3"></div></div></article>
 </div></div>
 <div class="comic-narration"><span>ЗА КАДРОМ</span><p id="comicText"></p></div>
 <div class="comic-controls"><button class="btn secondary hidden" id="comicPrev">← Назад</button><span id="comicWait" class="sub">История синхронизирована для двух игроков</span><button class="btn" id="comicNext">Следующая страница →</button></div>
@@ -360,7 +373,7 @@ function renderPrologue(){
   panel.classList.remove('cinematic-exit','cinematic-enter');void panel.offsetWidth;panel.classList.add('cinematic-enter');
   next.disabled=false;next.textContent=n===5?'Открыть дело →':'Следующая страница →';
   $('comicChapter').textContent=s.chapter;$('comicTitle').textContent=s.title;$('comicText').textContent=s.narration;
-  s.panels.forEach((p,i)=>{const k=i+1;$('comicArt'+k).setAttribute('href','/assets/prologue.svg#'+p.art);$('comicKicker'+k).textContent=p.kicker;$('comicPanelText'+k).textContent=p.text;$('comicBubble'+k).textContent=p.bubble;const fx=$('comicSfx'+k);if(fx){fx.textContent=p.sfx||'';fx.style.display=p.sfx?'block':'none';}});
+  s.panels.forEach((p,i)=>{const k=i+1;$('comicArt'+k).setAttribute('data-art',p.art);$('comicKicker'+k).textContent=p.kicker;$('comicPanelText'+k).textContent=p.text;$('comicBubble'+k).textContent=p.bubble;const fx=$('comicSfx'+k);if(fx){fx.textContent=p.sfx||'';fx.style.display=p.sfx?'block':'none';}});
   $('comicCounter').textContent='СТРАНИЦА '+(n+1)+' / 6';$('comicProgressFill').style.width=((n+1)/6*100)+'%';
  }
  const host=roomState.hostId===myId;
