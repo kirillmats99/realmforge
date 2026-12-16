@@ -73,13 +73,16 @@ export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
   // Trees
   // Verified against the individual Kenney Tiny Town tiles.
   // The previous frame IDs pointed at neighboring fragments/ground tiles.
-  tree_green_1:    { sheet: SHEET_TOWN, frame: 3 },   // complete green tree
-  tree_green_2:    { sheet: SHEET_TOWN, frame: 15 },  // complete round green tree
-  tree_green_3:    { sheet: SHEET_TOWN, frame: 3 },   // safe complete-tree fallback
-  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 2 },   // complete orange tree
-  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 2 },   // safe complete-tree fallback
-  tree_fruit:      { sheet: SHEET_TOWN, frame: 15 },  // safe complete-tree fallback
-  tree_pine:       { sheet: SHEET_TOWN, frame: 3 },   // safe complete-tree fallback
+  // Frame indices are zero-based: frame 3 = tile_0004 (whole green tree),
+  // frame 4 = tile_0005 (whole round green tree), frame 2 = tile_0003 (orange tree).
+  // Never use frames 5–8 here: those are partial tree pieces.
+  tree_green_1:    { sheet: SHEET_TOWN, frame: 3 },
+  tree_green_2:    { sheet: SHEET_TOWN, frame: 4 },
+  tree_green_3:    { sheet: SHEET_TOWN, frame: 3 },
+  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 2 },
+  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 2 },
+  tree_fruit:      { sheet: SHEET_TOWN, frame: 4 },
+  tree_pine:       { sheet: SHEET_TOWN, frame: 3 }
   // Bushes
   bush_1:          { sheet: SHEET_TOWN, frame: 8 },   // green bush/shrub
   bush_2:          { sheet: SHEET_TOWN, frame: 19 },  // cross-shaped bush
