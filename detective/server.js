@@ -7,10 +7,44 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 10000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
+const tokenHits = new Map();
 const boardEvidence = new Set(['scene','glass','note','clocks','papers','timeline']);
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml' };
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
+  if (req.url === '/api/voice-token' && req.method === 'POST') {
+    res.setHeader('Cache-Control','no-store');
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const hits = (tokenHits.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+    if (hits.length >= 8) { res.writeHead(429, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Слишком много попыток. Попробуйте позже.'})); }
+    hits.push(now); tokenHits.set(ip,hits);
+    if (!process.env.OPENAI_API_KEY) { res.writeHead(503, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Голосовой ИИ ещё не подключён. Нужен OPENAI_API_KEY в Render.'})); }
+    let body='';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        const input=JSON.parse(body || '{}');
+        const room=rooms.get(String(input.code || '').trim());
+        if (!room || room.players.size < 1) { res.writeHead(403, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Комната не найдена или в ней нет игроков.'})); }
+        const instructions = [
+          'Ты — Александр Воронов, мужчина около 40 лет, важный свидетель по делу об убийстве Виктора Серебрякова в загородном особняке.',
+          'Ты звонишь двум детективам неожиданно. Говори только по-русски, естественно, сдержанно и напряжённо, как живой человек в детективном триллере.',
+          'Ты знаешь только следующее: Виктор собирался раскрыть старую тайну, в доме были Елена, Михаил, Вера, доктор Орлов и водитель Антон; смерть произошла вечером 14 ноября. Не выдумывай факты, которых нет в этих сведениях, и не объявляй никого убийцей без доказательств.',
+          'У тебя есть личная причина бояться огласки, но раскрывай сведения постепенно. Отвечай на вопросы, можешь уклоняться, нервничать и задавать встречные вопросы. Не говори, что ты ИИ или языковая модель. Не произноси длинные монологи; поддерживай разговор.'
+        ].join(' ');
+        const response=await fetch('https://api.openai.com/v1/realtime/client_secrets',{
+          method:'POST',
+          headers:{'Authorization':'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
+          body:JSON.stringify({expires_after:{anchor:'created_at',seconds:600},session:{type:'realtime',model:'gpt-realtime-2.1',instructions,audio:{output:{voice:'marin'},input:{turn_detection:{type:'server_vad'}}}}})
+        });
+        const data=await response.json();
+        if (!response.ok) { console.error('Realtime token error',response.status,data); res.writeHead(502, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Не удалось подключить голосовой сервис. Проверьте API-ключ и доступ к Realtime API.'})); }
+        res.writeHead(200, {'content-type':'application/json'}); res.end(JSON.stringify({value:data.value,expires_at:data.expires_at}));
+      } catch (e) { console.error('Voice token error',e); if (!res.headersSent) { res.writeHead(400, {'content-type':'application/json'}); res.end(JSON.stringify({error:'Не удалось подготовить звонок.'})); } }
+    });
+    return;
+  }
   if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size})); }
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
@@ -31,7 +65,7 @@ wss.on('connection', ws => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],createdAt:Date.now()};
+      const room={code,players:new Map(),unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -60,13 +94,13 @@ wss.on('connection', ws => {
       room.messages.push({name:player.name,text:msg.text.trim().slice(0,500),at:Date.now()}); room.messages=room.messages.slice(-100); broadcast(room);
     } else if (msg.type==='accuse' && typeof msg.suspect==='string') {
       room.accusation={suspect:msg.suspect,reason:String(msg.reason||'').slice(0,1500),by:player.name,at:Date.now()}; broadcast(room);
-    } else if (msg.type==='reset') {
+    } else if (msg.type==='call-start') {\n      if (!room.activeCall && !room.callStarted) startCall(room);\n    } else if (msg.type==='call-answer') {\n      if (room.activeCall && room.activeCall.status==='ringing') { room.activeCall.status='active'; room.activeCall.answeredBy=player.name; for (const p of room.players.values()) send(p.ws,{type:'call-accepted',call:room.activeCall,playerId:player.id}); }\n    } else if (msg.type==='call-end') {\n      if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }\n    } else if (msg.type==='reset') {
       room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
 });
-function join(ws,room,name) {
+function startCall(room) {\n  if (room.callStarted || room.players.size < 1) return;\n  room.callStarted=true;\n  room.activeCall={id:crypto.randomUUID(),name:'Александр Воронов',label:'Неизвестный свидетель'};\n  for (const p of room.players.values()) send(p.ws,{type:'call-incoming',call:room.activeCall});\n  setTimeout(()=>{ if(room.activeCall && room.activeCall.status!=='active'){ room.activeCall=null; for(const p of room.players.values()) send(p.ws,{type:'call-missed'}); } },30000);\n}\nfunction join(ws,room,name) {
   const id=crypto.randomUUID(); const clean=String(name||'Следователь').trim().slice(0,24)||'Следователь';
   ws.room=room; ws.playerId=id; room.players.set(id,{id,name:clean,ws});
   send(ws,{type:'joined',id,name:clean,code:room.code}); broadcast(room);
