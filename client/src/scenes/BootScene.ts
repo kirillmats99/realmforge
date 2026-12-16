@@ -91,7 +91,8 @@ export class BootScene extends Phaser.Scene {
       [bg, fill, pctLabel].forEach(o => o.destroy());
     });
 
-    // Load Kenney spritesheets (16×16 tiles, no spacing, 12 cols × 11 rows)
+    // Load Kenney spritesheets as 16×16 frames (no spacing).
+    // Tiny Dungeon is 12×11; Tiny Town is 12×12.
     this.load.spritesheet(SHEET_DUNGEON, 'assets/spritesheets/tiny-dungeon.png', {
       frameWidth: 16, frameHeight: 16, spacing: 0, margin: 0,
     });
