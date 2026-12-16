@@ -9,6 +9,11 @@ export function MobileControls() {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const openMobilePanel = (panel: Parameters<typeof togglePanel>[0]) => {
+    togglePanel(panel);
+    setMenuOpen(false);
+  };
+
   const updateStick = (e: PointerEvent, element: HTMLDivElement) => {
     const rect = element.getBoundingClientRect();
     const radius = rect.width * 0.34;
@@ -50,39 +55,39 @@ export function MobileControls() {
         </div>
       </div>
       <div class="rf-mobile-actions">
-        <button class="rf-mobile-action rf-mobile-primary" onClick={() => togglePanel('inventory')} aria-label="Инвентарь">🎒</button>
-        <button class="rf-mobile-action" onClick={() => togglePanel('equipment')} aria-label="Экипировка">🛡️</button>
+        <button class="rf-mobile-action rf-mobile-primary" onClick={() => openMobilePanel('inventory')} aria-label="Инвентарь">🎒</button>
+        <button class="rf-mobile-action" onClick={() => openMobilePanel('equipment')} aria-label="Экипировка">🛡️</button>
         <button class="rf-mobile-action" onClick={() => { showQuestPanel.value = !showQuestPanel.value; }} aria-label="Задания">📜</button>
         <button class="rf-mobile-action" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ещё">☰</button>
       </div>
       {menuOpen && (
         <div class="rf-mobile-menu">
-          <button onClick={() => togglePanel('stats')}>❤️ Характеристики</button>
-          <button onClick={() => togglePanel('character')}>🧙 Персонаж</button>
-          <button onClick={() => togglePanel('worldmap')}>🗺️ Карта мира</button>
-          <button onClick={() => togglePanel('skilltree')}>✨ Умения</button>
-          <button onClick={() => togglePanel('social')}>👥 Общение</button>
-          <button onClick={() => togglePanel('guild')}>🏰 Гильдия</button>
-          <button onClick={() => togglePanel('achievements')}>🏆 Достижения</button>
-          <button onClick={() => togglePanel('leaderboard')}>📊 Рейтинг</button>
-          <button onClick={() => togglePanel('mail')}>✉️ Почта</button>
-          <button onClick={() => togglePanel('settings')}>⚙️ Настройки</button>
-          <button onClick={() => togglePanel('bank')}>🏦 Банк</button>
-          <button onClick={() => togglePanel('crafting')}>⚒️ Ремесло</button>
-          <button onClick={() => togglePanel('marketplace')}>🛒 Торговля</button>
-          <button onClick={() => togglePanel('combatlog')}>⚔️ Журнал боя</button>
-          <button onClick={() => togglePanel('enchant')}>💎 Зачарование</button>
-          <button onClick={() => togglePanel('fishing')}>🎣 Рыбалка</button>
-          <button onClick={() => togglePanel('factions')}>🚩 Фракции</button>
-          <button onClick={() => togglePanel('mining')}>⛏️ Добыча</button>
-          <button onClick={() => togglePanel('pets')}>🐾 Питомцы</button>
-          <button onClick={() => togglePanel('arena')}>🏟️ Арена</button>
-          <button onClick={() => togglePanel('dailyquests')}>📅 Ежедневные задания</button>
-          <button onClick={() => togglePanel('dungeonFinder')}>🕳️ Поиск подземелья</button>
-          <button onClick={() => togglePanel('bestiary')}>📖 Бестиарий</button>
-          <button onClick={() => togglePanel('blessings')}>🙏 Благословения</button>
-          <button onClick={() => togglePanel('bounty')}>🎯 Контракты</button>
-          <button onClick={() => togglePanel('runes')}>🔮 Руны</button>
+          <button onClick={() => openMobilePanel('stats')}>❤️ Характеристики</button>
+          <button onClick={() => openMobilePanel('character')}>🧙 Персонаж</button>
+          <button onClick={() => openMobilePanel('worldmap')}>🗺️ Карта мира</button>
+          <button onClick={() => openMobilePanel('skilltree')}>✨ Умения</button>
+          <button onClick={() => openMobilePanel('social')}>👥 Общение</button>
+          <button onClick={() => openMobilePanel('guild')}>🏰 Гильдия</button>
+          <button onClick={() => openMobilePanel('achievements')}>🏆 Достижения</button>
+          <button onClick={() => openMobilePanel('leaderboard')}>📊 Рейтинг</button>
+          <button onClick={() => openMobilePanel('mail')}>✉️ Почта</button>
+          <button onClick={() => openMobilePanel('settings')}>⚙️ Настройки</button>
+          <button onClick={() => openMobilePanel('bank')}>🏦 Банк</button>
+          <button onClick={() => openMobilePanel('crafting')}>⚒️ Ремесло</button>
+          <button onClick={() => openMobilePanel('marketplace')}>🛒 Торговля</button>
+          <button onClick={() => openMobilePanel('combatlog')}>⚔️ Журнал боя</button>
+          <button onClick={() => openMobilePanel('enchant')}>💎 Зачарование</button>
+          <button onClick={() => openMobilePanel('fishing')}>🎣 Рыбалка</button>
+          <button onClick={() => openMobilePanel('factions')}>🚩 Фракции</button>
+          <button onClick={() => openMobilePanel('mining')}>⛏️ Добыча</button>
+          <button onClick={() => openMobilePanel('pets')}>🐾 Питомцы</button>
+          <button onClick={() => openMobilePanel('arena')}>🏟️ Арена</button>
+          <button onClick={() => openMobilePanel('dailyquests')}>📅 Ежедневные задания</button>
+          <button onClick={() => openMobilePanel('dungeonFinder')}>🕳️ Поиск подземелья</button>
+          <button onClick={() => openMobilePanel('bestiary')}>📖 Бестиарий</button>
+          <button onClick={() => openMobilePanel('blessings')}>🙏 Благословения</button>
+          <button onClick={() => openMobilePanel('bounty')}>🎯 Контракты</button>
+          <button onClick={() => openMobilePanel('runes')}>🔮 Руны</button>
           <button onClick={() => commands.toggleMount()}>🐎 Сесть / слезть с маунта</button>
         </div>
       )}
