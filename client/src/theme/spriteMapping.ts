@@ -177,7 +177,7 @@ export function pickPropForTile(
   tileType: number,
   gridX: number,
   gridY: number,
-): { sheet: string; frame: number } | null {
+): { sheet: string; frame: number; texture?: string } | null {
   const config = TERRAIN_PROPS[tileType];
   if (!config) return null;
 
