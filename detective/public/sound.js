@@ -2,19 +2,24 @@
   'use strict';
   const style=document.createElement('style');
   style.textContent=`
-  #lw-audio{position:fixed;left:12px;bottom:12px;z-index:8500;width:min(290px,calc(100vw - 24px));padding:12px 13px;border:1px solid #a77c43;border-radius:12px;background:linear-gradient(145deg,rgba(24,19,14,.97),rgba(8,10,12,.96));box-shadow:0 10px 35px #000b;color:#f3e3c4;font:12px Arial;backdrop-filter:blur(12px)}
+  #lw-audio{display:none;position:fixed;left:12px;bottom:66px;z-index:8500;width:min(290px,calc(100vw - 24px));padding:12px 13px;border:1px solid #a77c43;border-radius:12px;background:linear-gradient(145deg,rgba(24,19,14,.97),rgba(8,10,12,.96));box-shadow:0 10px 35px #000b;color:#f3e3c4;font:12px Arial;backdrop-filter:blur(12px)}
+  #lw-audio.lw-open{display:block}
+  #lw-audio-launch{position:fixed;left:12px;bottom:12px;z-index:8501;border:1px solid #a77c43;border-radius:9px;padding:9px 13px;background:linear-gradient(145deg,#392918,#17120e);color:#f7dfb3;font:bold 12px Arial;box-shadow:0 5px 18px #000a;cursor:pointer}
+  #lw-audio-launch:active{transform:scale(.97)}
   #lw-audio-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:#f0cc8b;font-weight:bold;letter-spacing:.08em}
   #lw-audio-head span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #lw-audio-toggle{border:1px solid #967247;background:#392918;color:#f7dfb3;border-radius:7px;padding:5px 8px;font-size:11px}
   .lw-audio-row{display:flex;align-items:center;gap:9px;margin:6px 0}.lw-audio-row label{margin:0;flex:0 0 64px;color:#cbb894;font-size:11px}.lw-audio-row input{width:100%;accent-color:#d6a24e;height:18px}
   #lw-audio-note{font-size:10px;color:#a99470;margin-top:5px;line-height:1.35}
-  @media(max-width:600px){#lw-audio{left:8px;bottom:8px;width:210px;padding:9px 10px}#lw-audio-note{display:none}.lw-audio-row label{flex-basis:54px}}
+  @media(max-width:600px){#lw-audio{left:8px;bottom:58px;width:210px;padding:9px 10px}#lw-audio-launch{left:8px;bottom:8px}#lw-audio-note{display:none}.lw-audio-row label{flex-basis:54px}}
   `;
   document.head.appendChild(style);
   const panel=document.createElement('div');panel.id='lw-audio';
   panel.innerHTML='<div id="lw-audio-head"><span>♫ ЗВУКОВОЕ ОФОРМЛЕНИЕ</span><button id="lw-audio-toggle" type="button">Включить звук</button></div><div class="lw-audio-row"><label for="lw-music-vol">Музыка</label><input id="lw-music-vol" type="range" min="0" max="100" value="34"></div><div class="lw-audio-row"><label for="lw-fx-vol">Эффекты</label><input id="lw-fx-vol" type="range" min="0" max="100" value="65"></div><div id="lw-audio-note">Звук включится после первого нажатия. Музыка и эффекты регулируются отдельно.</div>';
   document.body.appendChild(panel);
+  const launcher=document.createElement('button');launcher.id='lw-audio-launch';launcher.type='button';launcher.textContent='♫ Звук';launcher.setAttribute('aria-expanded','false');launcher.setAttribute('aria-controls','lw-audio');document.body.appendChild(launcher);
   const $=id=>document.getElementById(id);
+  launcher.addEventListener('click',()=>{const open=panel.classList.toggle('lw-open');launcher.setAttribute('aria-expanded',String(open));});
   let ctx=null,master=null,musicGain=null,fxGain=null,rainGain=null,droneGain=null,noiseSource=null,musicTimer=null,enabled=false,musicOn=true,fxOn=true,mode='lobby',lastScene='',lastReady='',thunderTimer=null;
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   function init(){
@@ -95,7 +100,6 @@
   $('lw-audio-toggle').addEventListener('click',()=>{if(!enabled){if(!init()){$('lw-audio-note').textContent='Браузер не поддерживает Web Audio.';return}updateLevels();effect('reveal');return}musicOn=!musicOn;fxOn=!fxOn;$('lw-audio-toggle').textContent=musicOn?'Звук включён':'Звук выключен';updateLevels();if(musicOn)scheduleMusic()});
   $('lw-music-vol').addEventListener('input',()=>{if(!ctx)init();if(ctx)updateLevels()});
   $('lw-fx-vol').addEventListener('input',()=>{if(!ctx)init();if(ctx)updateLevels()});
-  document.addEventListener('pointerdown',()=>{if(!ctx)init();},{once:true,passive:true});
   document.addEventListener('click',e=>{
     if(!ctx)init();if(!ctx)return;
     const b=e.target.closest('button');if(!b||b.closest('#lw-audio'))return;
@@ -115,8 +119,6 @@
   let thunderCount=0;
   function thunderLoop(){if(!enabled||mode==='game')return;thunderTimer=setTimeout(()=>{if(Math.random()<.42)effect('thunder');thunderLoop()},18000+Math.random()*22000)}
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend();clearTimeout(musicTimer);clearTimeout(thunderTimer)}else if(ctx){ctx.resume();scheduleMusic();thunderLoop()}});
-  const oldInit=init;
   const startAmbient=()=>{if(init()){updateLevels();scheduleMusic();thunderLoop()}};
-  document.addEventListener('click',function firstClick(){startAmbient();document.removeEventListener('click',firstClick,true);},true);
   window.lastWitnessAudio={enable:startAmbient,effect,setMode};
 })();
