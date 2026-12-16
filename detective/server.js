@@ -53,6 +53,13 @@ const server = http.createServer(async (req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, {'content-type':mime[path.extname(file)] || 'application/octet-stream', 'cache-control':'no-store'});
+    if (path.extname(file) === '.html') {
+      let html=data.toString('utf8');
+      html=html.replace(';socket.onopen=', ';window.lastWitnessSocket=socket;socket.onopen=');
+      html=html.replace('myId=m.id;', 'myId=m.id;window.lastWitnessPlayerId=myId;');
+      html=html.replace('</body>', '<script src="/voice.js"></script></body>');
+      return res.end(html);
+    }
     res.end(data);
   });
 });
@@ -94,15 +101,29 @@ wss.on('connection', ws => {
       room.messages.push({name:player.name,text:msg.text.trim().slice(0,500),at:Date.now()}); room.messages=room.messages.slice(-100); broadcast(room);
     } else if (msg.type==='accuse' && typeof msg.suspect==='string') {
       room.accusation={suspect:msg.suspect,reason:String(msg.reason||'').slice(0,1500),by:player.name,at:Date.now()}; broadcast(room);
-    } else if (msg.type==='call-start') {\n      if (!room.activeCall && !room.callStarted) startCall(room);\n    } else if (msg.type==='call-answer') {\n      if (room.activeCall && room.activeCall.status==='ringing') { room.activeCall.status='active'; room.activeCall.answeredBy=player.name; for (const p of room.players.values()) send(p.ws,{type:'call-accepted',call:room.activeCall,playerId:player.id}); }\n    } else if (msg.type==='call-end') {\n      if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }\n    } else if (msg.type==='reset') {
+    } else if (msg.type==='call-start') {
+      if (!room.activeCall && !room.callStarted) startCall(room);
+    } else if (msg.type==='call-answer') {
+      if (room.activeCall && room.activeCall.status==='ringing') { room.activeCall.status='active'; room.activeCall.answeredBy=player.name; for (const p of room.players.values()) send(p.ws,{type:'call-accepted',call:room.activeCall,playerId:player.id}); }
+    } else if (msg.type==='call-end') {
+      if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }
+    } else if (msg.type==='reset') {
       room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
 });
-function startCall(room) {\n  if (room.callStarted || room.players.size < 1) return;\n  room.callStarted=true;\n  room.activeCall={id:crypto.randomUUID(),name:'Александр Воронов',label:'Неизвестный свидетель'};\n  for (const p of room.players.values()) send(p.ws,{type:'call-incoming',call:room.activeCall});\n  setTimeout(()=>{ if(room.activeCall && room.activeCall.status!=='active'){ room.activeCall=null; for(const p of room.players.values()) send(p.ws,{type:'call-missed'}); } },30000);\n}\nfunction join(ws,room,name) {
+function startCall(room) {
+  if (room.callStarted || room.players.size < 1) return;
+  room.callStarted=true;
+  room.activeCall={id:crypto.randomUUID(),name:'Александр Воронов',label:'Неизвестный свидетель'};
+  for (const p of room.players.values()) send(p.ws,{type:'call-incoming',call:room.activeCall});
+  setTimeout(()=>{ if(room.activeCall && room.activeCall.status!=='active'){ room.activeCall=null; for(const p of room.players.values()) send(p.ws,{type:'call-missed'}); } },30000);
+}
+function join(ws,room,name) {
   const id=crypto.randomUUID(); const clean=String(name||'Следователь').trim().slice(0,24)||'Следователь';
   ws.room=room; ws.playerId=id; room.players.set(id,{id,name:clean,ws});
   send(ws,{type:'joined',id,name:clean,code:room.code}); broadcast(room);
+  if(room.players.size===2 && !room.callStarted && !room.callTimer) room.callTimer=setTimeout(()=>startCall(room),45000);
 }
 server.listen(PORT,'0.0.0.0',()=>console.log('Last Witness listening on '+PORT));
