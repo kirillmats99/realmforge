@@ -36,7 +36,7 @@ const server = http.createServer(async (req, res) => {
         const response=await fetch('https://api.openai.com/v1/realtime/client_secrets',{
           method:'POST',
           headers:{'Authorization':'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
-          body:JSON.stringify({expires_after:{anchor:'created_at',seconds:600},session:{type:'realtime',model:'gpt-realtime-2.1',instructions,audio:{output:{voice:'marin'},input:{turn_detection:{type:'server_vad'}}}}})
+          body:JSON.stringify({expires_after:{anchor:'created_at',seconds:600},session:{type:'realtime',model:'gpt-realtime-2.1',instructions,audio:{output:{voice:'marin'},input:{transcription:{model:'gpt-4o-mini-transcribe'},turn_detection:{type:'server_vad'}}}}})
         });
         const data=await response.json();
         if (!response.ok) { console.error('Realtime token error',response.status,data); res.writeHead(502, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Не удалось подключить голосовой сервис. Проверьте API-ключ и доступ к Realtime API.'})); }
@@ -116,7 +116,7 @@ wss.on('connection', ws => {
 function startCall(room) {
   if (room.callStarted || room.players.size < 1) return;
   room.callStarted=true;
-  room.activeCall={id:crypto.randomUUID(),name:'Александр Воронов',label:'Неизвестный свидетель'};
+  room.activeCall={id:crypto.randomUUID(),name:'Александр Воронов',label:'Неизвестный свидетель',status:'ringing'};
   for (const p of room.players.values()) send(p.ws,{type:'call-incoming',call:room.activeCall});
   setTimeout(()=>{ if(room.activeCall && room.activeCall.status!=='active'){ room.activeCall=null; for(const p of room.players.values()) send(p.ws,{type:'call-missed'}); } },30000);
 }
