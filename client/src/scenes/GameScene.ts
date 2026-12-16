@@ -529,7 +529,7 @@ export class GameScene extends Phaser.Scene {
         if (this.keyW.isDown || this.cursors.up.isDown) dy -= 1;
         if (this.keyS.isDown || this.cursors.down.isDown) dy += 1;
         if (this.keyA.isDown || this.cursors.left.isDown) dx -= 1;
-        if (this.keyD.isDown || this.cursors.right.isDown) dy += 1;
+        if (this.keyD.isDown || this.cursors.right.isDown) dx += 1;
       }
 
       if (dx !== 0 || dy !== 0) {
