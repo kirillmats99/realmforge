@@ -119,11 +119,14 @@ function buildChunkTiles(
       }
       const propInfo = pickPropForTile(tileType, wx, wy);
       if (propInfo) {
-        const prop = scene.add.image(screenPos.x, screenPos.y - 12, propInfo.sheet, propInfo.frame);
+        const isCompleteTree = Boolean(propInfo.texture);
+        const prop = isCompleteTree
+          ? scene.add.image(screenPos.x, screenPos.y - 4, propInfo.texture!)
+          : scene.add.image(screenPos.x, screenPos.y - 12, propInfo.sheet, propInfo.frame);
         prop.setOrigin(0.5, 1);
-        prop.setScale(2.5);
-        // Props are sorted by their ground position, not forced behind every entity.
-        prop.setDepth(screenPos.y + 1);
+        prop.setScale(isCompleteTree ? 1.35 : 2.5);
+        // Sort by the tree's ground contact point so the player can pass behind/in front.
+        prop.setDepth(screenPos.y + 2);
         prop.setAlpha(1);
         renderedTiles.push(prop);
       }
