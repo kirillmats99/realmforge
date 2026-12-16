@@ -81,7 +81,7 @@
     if(name==='ready'){tone(523,.16,.07,'sine');tone(659,.22,.06,'sine',.13);tone(784,.3,.055,'sine',.27);}
     if(name==='join'){tone(392,.18,.06,'triangle');tone(587,.28,.05,'sine',.13);}
     if(name==='page'){tone(280,.07,.045,'triangle',0,-110);tone(440,.1,.025,'sine',.04,120);}
-    if(name==='start'){tone(65,.85,.13,'sine',0,-28);tone(196,.7,.085,'triangle',.08,80);tone(293.66,.85,.06,'sine',.35,40);}
+    if(name==='start'){tone(65,.85,.13,'sine',0,-28);tone(196,.7,.085,'triangle',.08,80);tone(293.66,.85,.06,'sine',.35,40);}\n    if(name==='impact'){tone(48,1.15,.2,'sine',0,-24);tone(92,.8,.09,'triangle',.03,-35);tone(220,.45,.045,'sine',.18,-80);}
     if(name==='reveal'){tone(392,.22,.055,'sine');tone(523.25,.28,.05,'sine',.12);tone(659.25,.42,.045,'sine',.24);}
     if(name==='thunder'){
       const src=ctx.createBufferSource();src.buffer=noiseBuffer();const lp=ctx.createBiquadFilter(),g=ctx.createGain();lp.type='lowpass';lp.frequency.value=115;g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.linearRampToValueAtTime(.16,ctx.currentTime+.12);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.9);src.connect(lp);lp.connect(g);g.connect(fxGain);src.start();src.stop(ctx.currentTime+2);
