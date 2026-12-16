@@ -290,7 +290,7 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, caseId:room.caseId||'case_001', players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, presentations:room.presentations, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, caseId:room.caseId||'case_001', mode:room.mode||'room', players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, presentations:room.presentations, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', async raw => {
@@ -316,7 +316,8 @@ wss.on('connection', ws => {
         if (!claim.rowCount) return send(ws,{type:'error',message:'У вас нет свободной покупки этого расследования. Откройте магазин.'});
         entitlementId=claim.rows[0].id;
       }
-      const room={code,caseId,entitlementId,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const mode=msg.mode==='solo'?'solo':'room';
+      const room={code,caseId,entitlementId,mode,players:new Map(),hostId:null,started:mode==='solo',sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,identity.name,identity.telegramId); return;
     }
     if (msg.type === 'join') {
@@ -337,8 +338,8 @@ wss.on('connection', ws => {
     } else if (msg.type==='start-game') {
       const players=[...room.players.values()];
       if (player.id!==room.hostId) return send(ws,{type:'error',message:'Начать игру может только создатель комнаты.'});
-      if (players.length!==2) return send(ws,{type:'error',message:'Сначала дождитесь второго игрока.'});
-      if (!players.every(p=>p.ready)) return send(ws,{type:'error',message:'Оба игрока должны подтвердить готовность.'});
+      if (room.mode!=='solo' && players.length!==2) return send(ws,{type:'error',message:'Сначала дождитесь второго игрока.'});
+      if (room.mode!=='solo' && !players.every(p=>p.ready)) return send(ws,{type:'error',message:'Оба игрока должны подтвердить готовность.'});
       room.started=true; room.sceneIndex=0; room.introComplete=false; broadcast(room);
     } else if (msg.type==='comic-prev') {
       if (!room.started || room.introComplete || player.id!==room.hostId) return;
