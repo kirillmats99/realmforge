@@ -5,6 +5,13 @@ import { GameScene } from './scenes/GameScene';
 import { ISOMETRIC_THEME, hexColor } from './theme/isometricTheme';
 import { mountUI } from './ui-html/index';
 
+/* Let Telegram size the Mini App to its available viewport before Phaser starts. */
+const telegramWebApp = (window as Window & {
+  Telegram?: { WebApp?: { ready?: () => void; expand?: () => void } };
+}).Telegram?.WebApp;
+telegramWebApp?.ready?.();
+telegramWebApp?.expand?.();
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',

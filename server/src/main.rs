@@ -5,6 +5,8 @@ mod world;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use rand::Rng;
 
 use axum::{
@@ -20,6 +22,7 @@ use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
 use tracing::{info, warn};
 use uuid::Uuid;
+use tower_http::services::{ServeDir, ServeFile};
 
 use crate::enemy::{generate_enemy, update_enemy_ai, compute_pack_aggro};
 use crate::protocol::*;
@@ -69,6 +72,8 @@ struct AppState {
     accounts: DashMap<String, String>,
     /// Saved player data for offline players (username -> player data)
     saved_players: DashMap<String, PlayerData>,
+    /// Stable Telegram account key for each live player session.
+    account_keys: DashMap<Uuid, String>,
     /// World generator
     world: WorldGenerator,
     /// Active enemies
@@ -117,6 +122,7 @@ impl AppState {
             senders: DashMap::new(),
             accounts: DashMap::new(),
             saved_players: DashMap::new(),
+            account_keys: DashMap::new(),
             world: WorldGenerator::new(42),
             enemies: DashMap::new(),
             chunk_cache: DashMap::new(),
@@ -222,13 +228,22 @@ async fn main() {
                 .allow_methods(tower_http::cors::Any)
                 .allow_headers(tower_http::cors::Any),
         )
-        .with_state(state);
+        .with_state(state)
+        .fallback_service(
+            ServeDir::new("client/dist")
+                .append_index_html_on_directories(true)
+                .fallback(ServeFile::new("client/dist/index.html")),
+        );
 
-    let addr = "0.0.0.0:8080";
+    let port = std::env::var("PORT")
+        .ok()
+        .and_then(|value| value.parse::<u16>().ok())
+        .unwrap_or(8080);
+    let addr = format!("0.0.0.0:{}", port);
     info!("🏰 RealmForge server starting on {}", addr);
     info!("   WebSocket endpoint: ws://{}/ws", addr);
 
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
 }
 
@@ -301,7 +316,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
     let pid = *player_id.lock().await;
     if let Some(id) = pid {
         if let Some((_, player_data)) = state.players.remove(&id) {
-            state.saved_players.insert(player_data.username.clone(), player_data);
+            let account_key = state.account_keys.remove(&id).map(|(_, key)| key).unwrap_or_else(|| player_data.username.clone());
+            state.saved_players.insert(account_key, player_data);
         }
         state.senders.remove(&id);
 
@@ -329,6 +345,11 @@ async fn handle_message(
         MSG_AUTH => {
             if let Ok(auth) = serde_json::from_value::<AuthPayload>(msg.payload.clone()) {
                 handle_auth(state, &auth, player_id_lock, sender).await;
+            } else {
+                let response = json!({ "type": MSG_AUTH_RESULT, "payload": {
+                    "success": false, "error": "Invalid Telegram authentication payload"
+                }}).to_string();
+                let _ = sender.send(response);
             }
         }
         MSG_MOVE => {
@@ -587,71 +608,100 @@ async fn handle_message(
 
 // ─── Auth Handler ────────────────────────────────────────────
 
+// Verify Telegram Mini App initData using the bot token kept only on the server.
+fn verify_telegram_init_data(init_data: &str) -> Result<(String, String), String> {
+    let bot_token = std::env::var("TELEGRAM_BOT_TOKEN")
+        .map_err(|_| "TELEGRAM_BOT_TOKEN is not configured".to_string())?;
+    if init_data.is_empty() || init_data.len() > 16_384 {
+        return Err("Invalid initData size".into());
+    }
+
+    let pairs: Vec<(String, String)> = url::form_urlencoded::parse(init_data.as_bytes())
+        .into_owned()
+        .collect();
+    let received_hash = pairs.iter()
+        .find(|(key, _)| key == "hash")
+        .map(|(_, value)| value.clone())
+        .ok_or_else(|| "Missing Telegram hash".to_string())?;
+
+    let mut check_pairs: Vec<(String, String)> = pairs.into_iter()
+        .filter(|(key, _)| key != "hash")
+        .collect();
+    check_pairs.sort_by(|a, b| a.0.cmp(&b.0));
+    let data_check_string = check_pairs.iter()
+        .map(|(key, value)| format!("{}={}", key, value))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let mut secret_mac = Hmac::<Sha256>::new_from_slice(b"WebAppData")
+        .map_err(|_| "Unable to initialize Telegram verifier".to_string())?;
+    secret_mac.update(bot_token.as_bytes());
+    let secret_key = secret_mac.finalize().into_bytes();
+
+    let mut data_mac = Hmac::<Sha256>::new_from_slice(&secret_key)
+        .map_err(|_| "Unable to initialize Telegram verifier".to_string())?;
+    data_mac.update(data_check_string.as_bytes());
+    let expected_hash = hex::decode(received_hash)
+        .map_err(|_| "Malformed Telegram hash".to_string())?;
+    data_mac.verify_slice(&expected_hash)
+        .map_err(|_| "Telegram signature mismatch".to_string())?;
+
+    let auth_date = check_pairs.iter()
+        .find(|(key, _)| key == "auth_date")
+        .and_then(|(_, value)| value.parse::<u64>().ok())
+        .ok_or_else(|| "Missing Telegram auth_date".to_string())?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    if auth_date > now.saturating_add(300) || now.saturating_sub(auth_date) > 86_400 {
+        return Err("Telegram initData has expired".into());
+    }
+
+    let user_json = check_pairs.iter()
+        .find(|(key, _)| key == "user")
+        .map(|(_, value)| value)
+        .ok_or_else(|| "Missing Telegram user".to_string())?;
+    let user: serde_json::Value = serde_json::from_str(user_json)
+        .map_err(|_| "Invalid Telegram user data".to_string())?;
+    let user_id = user.get("id").and_then(|value| value.as_i64())
+        .ok_or_else(|| "Invalid Telegram user ID".to_string())?;
+    let first_name = user.get("first_name").and_then(|value| value.as_str()).unwrap_or("Adventurer");
+    let clean_name: String = first_name.chars()
+        .filter(|ch| ch.is_alphanumeric() || *ch == '_')
+        .take(20)
+        .collect();
+    let display_name = if clean_name.is_empty() { "Adventurer".to_string() } else { clean_name };
+    Ok((format!("telegram:{}", user_id), display_name))
+}
+
 async fn handle_auth(
     state: &Arc<AppState>,
     auth: &AuthPayload,
     player_id_lock: &Arc<tokio::sync::Mutex<Option<Uuid>>>,
     sender: &mpsc::UnboundedSender<String>,
 ) {
-    if auth.username.len() < 3 || auth.username.len() > 20 {
-        let result = AuthResult {
-            success: false,
-            player_id: None,
-            error: Some("Username must be 3-20 characters".into()),
-        };
-        let msg = json!({ "type": MSG_AUTH_RESULT, "payload": result }).to_string();
-        let _ = sender.send(msg);
-        return;
-    }
-
-    if auth.is_register {
-        if state.accounts.contains_key(&auth.username) {
-            let result = AuthResult {
-                success: false,
-                player_id: None,
-                error: Some("Username already exists".into()),
-            };
-            let msg = json!({ "type": MSG_AUTH_RESULT, "payload": result }).to_string();
-            let _ = sender.send(msg);
+    let (account_key, display_name) = match verify_telegram_init_data(&auth.init_data) {
+        Ok(identity) => identity,
+        Err(error) => {
+            warn!("Telegram authentication rejected: {}", error);
+            let response = json!({ "type": MSG_AUTH_RESULT, "payload": {
+                "success": false, "error": "Telegram verification failed. Open the game from its Telegram bot."
+            }}).to_string();
+            let _ = sender.send(response);
             return;
         }
-        state
-            .accounts
-            .insert(auth.username.clone(), auth.password.clone());
-        info!("New account registered: {}", auth.username);
-    } else {
-        // Login check
-        match state.accounts.get(&auth.username) {
-            Some(pass) if *pass == auth.password => {}
-            Some(_) => {
-                let result = AuthResult {
-                    success: false,
-                    player_id: None,
-                    error: Some("Invalid password".into()),
-                };
-                let msg = json!({ "type": MSG_AUTH_RESULT, "payload": result }).to_string();
-                let _ = sender.send(msg);
-                return;
-            }
-            None => {
-                // Auto-register if account doesn't exist
-                state
-                    .accounts
-                    .insert(auth.username.clone(), auth.password.clone());
-                info!("Auto-registered: {}", auth.username);
-            }
-        }
-    }
+    };
 
-    // Kick existing session for same username (prevent duplicate logins)
-    let existing_pid: Option<Uuid> = state.players.iter()
-        .find(|entry| entry.value().username == auth.username)
+    // A Telegram user ID, not a mutable username, is the stable account identity.
+    let existing_pid = state.account_keys.iter()
+        .find(|entry| entry.value() == &account_key)
         .map(|entry| *entry.key());
     if let Some(old_pid) = existing_pid {
-        // Save their data before removing
         if let Some((_, old_player)) = state.players.remove(&old_pid) {
-            state.saved_players.insert(auth.username.clone(), old_player);
+            state.saved_players.insert(account_key.clone(), old_player);
         }
+        state.account_keys.remove(&old_pid);
         state.senders.remove(&old_pid);
         let kick_msg = json!({
             "type": MSG_PLAYER_LEFT,
@@ -660,13 +710,11 @@ async fn handle_auth(
         state.broadcast(&kick_msg);
     }
 
-    // Restore saved character or create new one
-    let player = if let Some((_, mut saved)) = state.saved_players.remove(&auth.username) {
-        // Restore saved character with a new session ID
+    // Restore this Telegram account's character, or create it on first launch.
+    let player = if let Some((_, mut saved)) = state.saved_players.remove(&account_key) {
         saved.id = Uuid::new_v4();
         saved.dead = false;
         saved.respawn_timer = 0.0;
-        // Respawn at town if they were dead
         if saved.hp <= 0 {
             saved.hp = saved.max_hp;
             saved.x = 0.0;
@@ -674,15 +722,15 @@ async fn handle_auth(
             saved.target_x = 0.0;
             saved.target_y = 0.0;
         }
-        info!("Restored saved character for: {}", auth.username);
+        info!("Restored saved Telegram character: {}", display_name);
         saved
     } else {
-        info!("New character created for: {}", auth.username);
-        let class = auth.class.clone().unwrap_or_else(|| "warrior".to_string());
-        PlayerData::new_with_class(auth.username.clone(), class)
+        info!("Created new Telegram character: {}", display_name);
+        PlayerData::new_with_class(display_name.clone(), "warrior".to_string())
     };
     let pid = player.id;
 
+    state.account_keys.insert(pid, account_key);
     state.players.insert(pid, player);
     state.senders.insert(pid, sender.clone());
     *player_id_lock.lock().await = Some(pid);
@@ -715,14 +763,14 @@ async fn handle_auth(
     // Notify others
     let join_msg = json!({
         "type": MSG_PLAYER_JOINED,
-        "payload": { "id": pid.to_string(), "username": auth.username }
+        "payload": { "id": pid.to_string(), "username": display_name }
     })
     .to_string();
     state.broadcast(&join_msg);
 
     info!(
         "Player {} ({}) joined. Total players: {}",
-        auth.username,
+        display_name,
         pid,
         state.players.len()
     );

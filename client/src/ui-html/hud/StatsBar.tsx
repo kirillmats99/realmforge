@@ -32,7 +32,7 @@ export function StatsBar() {
   return (
     <div
       data-interactive
-      class="fixed top-4 left-4 w-[184px] flex flex-col gap-1"
+      class="rf-stats-hud fixed top-4 left-4 w-[184px] flex flex-col gap-1"
       onMouseEnter={() => InputGate.claimPointer('stats-hud')}
       onMouseLeave={() => InputGate.releasePointer('stats-hud')}
     >

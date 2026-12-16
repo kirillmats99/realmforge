@@ -20,7 +20,7 @@ export function PanelShell({ title, onClose, children, width = 'w-80', className
   return (
     <div
       data-interactive
-      class={`${width} flex flex-col rounded border border-rf-border-muted bg-rf-surface/95 shadow-lg shadow-rf-shadow/50 backdrop-blur-sm animate-panel-in ${className}`}
+      class={`rf-panel-shell ${width} flex flex-col rounded border border-rf-border-muted bg-rf-surface/95 shadow-lg shadow-rf-shadow/50 backdrop-blur-sm animate-panel-in ${className}`}
       onMouseEnter={() => InputGate.claimPointer(panelId)}
       onMouseLeave={() => InputGate.releasePointer(panelId)}
     >

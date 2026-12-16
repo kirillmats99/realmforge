@@ -1,6 +1,7 @@
 import { h } from 'preact';
+import { useComputed } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { togglePanel, playerStats } from '../../store/GameStore';
+import { togglePanel, playerStats, openPanels } from '../../store/GameStore';
 import { PanelShell } from '../components/PanelShell';
 
 interface DungeonInfo {
@@ -35,6 +36,8 @@ const difficultyColors: Record<string, string> = {
 };
 
 export function DungeonFinderPanel() {
+  const isOpen = useComputed(() => openPanels.value.has('dungeonFinder'));
+  if (!isOpen.value) return null;
   const [selectedDungeon, setSelectedDungeon] = useState<string | null>(null);
   const [queuing, setQueuing] = useState<string | null>(null);
   const level = playerStats.value.level;

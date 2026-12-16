@@ -112,12 +112,8 @@ pub struct GameMessage {
 // ─── Auth ────────────────────────────────────────────────────
 #[derive(Debug, Deserialize)]
 pub struct AuthPayload {
-    pub username: String,
-    pub password: String,
-    #[serde(rename = "isRegister")]
-    pub is_register: bool,
-    #[serde(default)]
-    pub class: Option<String>,
+    #[serde(rename = "initData")]
+    pub init_data: String,
 }
 
 #[derive(Debug, Serialize)]

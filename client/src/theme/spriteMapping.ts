@@ -1,6 +1,7 @@
 /**
  * Sprite mapping for Kenney Tiny Dungeon + Tiny Town asset packs.
- * Both spritesheets are 192×176 = 12 columns × 11 rows of 16×16 tiles (no spacing).
+ * Tiny Dungeon is 192×176 (12×11); Tiny Town is 192×192 (12×12).
+ * Both use 16×16 frames with no spacing.
  *
  * Kenney.nl — CC0 Licensed (public domain, free for any use).
  */
@@ -68,15 +69,20 @@ export const DUNGEON_PROPS: Record<string, { sheet: string; frame: number }> = {
 // === TINY TOWN frame indices (12 cols × 11 rows) ===
 
 // Terrain/vegetation props for world decoration
-export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
+export const WORLD_PROPS: Record<string, { sheet: string; frame: number; texture?: string }> = {
   // Trees
-  tree_green_1:    { sheet: SHEET_TOWN, frame: 6 },   // big green tree
-  tree_green_2:    { sheet: SHEET_TOWN, frame: 7 },   // small round green tree
-  tree_green_3:    { sheet: SHEET_TOWN, frame: 16 },  // round broccoli tree
-  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 9 },   // orange autumn tree
-  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 11 },  // tall autumn tree
-  tree_fruit:      { sheet: SHEET_TOWN, frame: 17 },  // green tree with red fruit
-  tree_pine:       { sheet: SHEET_TOWN, frame: 10 },  // dark pine tree (snow/forest)
+  // Verified against the individual Kenney Tiny Town tiles.
+  // The previous frame IDs pointed at neighboring fragments/ground tiles.
+  // Frame indices are zero-based: frame 3 = tile_0004 (whole green tree),
+  // frame 4 = tile_0005 (whole round green tree), frame 2 = tile_0003 (orange tree).
+  // Never use frames 5–8 here: those are partial tree pieces.
+  tree_green_1:    { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_oak' },
+  tree_green_2:    { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_round' },
+  tree_green_3:    { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_oak' },
+  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_autumn' },
+  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_autumn' },
+  tree_fruit:      { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_round' },
+  tree_pine:       { sheet: SHEET_TOWN, frame: 0, texture: 'world_tree_pine' },
   // Bushes
   bush_1:          { sheet: SHEET_TOWN, frame: 8 },   // green bush/shrub
   bush_2:          { sheet: SHEET_TOWN, frame: 19 },  // cross-shaped bush
@@ -104,13 +110,6 @@ export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
   // Dungeon props for world use
   barrel_world:    { sheet: SHEET_DUNGEON, frame: 74 },
   crate_world:     { sheet: SHEET_DUNGEON, frame: 75 },
-};
-
-// Town building props (to be verified with actual tile viewing)
-export const TOWN_BUILDINGS: Record<string, { sheet: string; frame: number }> = {
-  house_small:  { sheet: SHEET_TOWN, frame: 36 },
-  house_medium: { sheet: SHEET_TOWN, frame: 37 },
-  shop:         { sheet: SHEET_TOWN, frame: 38 },
 };
 
 // === Prop placement config per terrain type ===
@@ -144,7 +143,7 @@ export const TERRAIN_PROPS: Record<number, PropConfig> = {
   // 5 = forest
   5: {
     props: ['tree_green_1', 'tree_green_2', 'tree_green_3', 'tree_pine', 'tree_fruit', 'tree_autumn_1', 'tree_autumn_2', 'bush_1', 'bush_2', 'stump', 'log'],
-    density: 0.3,
+    density: 0.58,
   },
   // 6 = swamp
   6: {
@@ -178,11 +177,29 @@ export function pickPropForTile(
   tileType: number,
   gridX: number,
   gridY: number,
-): { sheet: string; frame: number } | null {
+): { sheet: string; frame: number; texture?: string } | null {
   const config = TERRAIN_PROPS[tileType];
   if (!config) return null;
 
   const roll = propHash(gridX, gridY, 42);
+
+  if (tileType === 5) {
+    // Keep forest trees in stable, compact groves. Avoid mixing bushes, logs
+    // and tree fragments into the same random selection: the forest should
+    // read as groups of trees, not unrelated props scattered over the ground.
+    const groveX = Math.floor(gridX / 6);
+    const groveY = Math.floor(gridY / 6);
+    const anchorX = groveX * 6 + 2 + Math.floor(propHash(groveX, groveY, 301) * 2);
+    const anchorY = groveY * 6 + 2 + Math.floor(propHash(groveX, groveY, 302) * 2);
+    const dx = gridX - anchorX;
+    const dy = gridY - anchorY;
+    if (dx * dx + dy * dy > 6 || roll > config.density) return null;
+
+    const forestTrees = ['tree_green_1', 'tree_green_2', 'tree_green_3', 'tree_pine', 'tree_fruit', 'tree_autumn_1', 'tree_autumn_2'];
+    const treeIndex = Math.floor(propHash(gridX, gridY, 137) * forestTrees.length);
+    return WORLD_PROPS[forestTrees[treeIndex]] ?? null;
+  }
+
   if (roll > config.density) return null;
 
   const propIndex = Math.floor(propHash(gridX, gridY, 137) * config.props.length);

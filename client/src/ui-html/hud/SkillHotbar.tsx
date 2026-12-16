@@ -36,7 +36,7 @@ export function SkillHotbar() {
   return (
     <div
       data-interactive
-      class="fixed bottom-4 left-1/2 -translate-x-1/2 flex gap-1"
+      class="rf-skill-hotbar fixed bottom-4 left-1/2 -translate-x-1/2 flex gap-1"
       onMouseEnter={() => InputGate.claimPointer('hotbar')}
       onMouseLeave={() => InputGate.releasePointer('hotbar')}
     >

@@ -3,9 +3,9 @@ import { isAuthenticated, playerId, username } from '../store/GameStore';
 import { getAuthService } from '../services/AuthService';
 
 /**
- * LoginScene — Thin Phaser bridge that waits for HTML login.
+ * LoginScene — Thin Phaser bridge that waits for Telegram authentication.
  *
- * The actual login UI is rendered by Preact (LoginScreen.tsx).
+ * The authentication UI is rendered by Preact (TelegramLoginScreen).
  * This scene simply polls the `isAuthenticated` signal and,
  * once auth succeeds, sets Phaser registry values and transitions
  * to the GameScene.

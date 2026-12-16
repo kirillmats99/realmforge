@@ -6,7 +6,7 @@ import {
 } from '../../network/WebSocketClient';
 import { worldToScreen } from '../../utils/IsoMath';
 import { CHUNK_SIZE } from '../../utils/Constants';
-import { pickPropForTile, propHash } from '../../theme/spriteMapping';
+import { pickPropForTile, propHash, SHEET_TOWN } from '../../theme/spriteMapping';
 import { TERRAIN_ORIGIN_Y } from '../../theme/isometricAssetGenerator';
 
 const TILE_KEYS: Record<number, string> = {
@@ -42,6 +42,53 @@ function destroyChunkTiles(tiles: Phaser.GameObjects.Image[]): void {
   tiles.forEach((tile) => tile.destroy());
 }
 
+function getTownBuildingAt(tileType: number, gridX: number, gridY: number): string | null {
+  if (tileType !== 7) return null;
+
+  // One deterministic building anchor per 8x8 town-cell. This keeps placement
+  // stable across chunk reloads and prevents buildings from clustering.
+  const cellSize = 8;
+  const cellX = Math.floor(gridX / cellSize);
+  const cellY = Math.floor(gridY / cellSize);
+  const anchorX = cellX * cellSize + Math.floor(propHash(cellX, cellY, 908) * cellSize);
+  const anchorY = cellY * cellSize + Math.floor(propHash(cellX, cellY, 909) * cellSize);
+  if (gridX !== anchorX || gridY !== anchorY) return null;
+
+  const variant = propHash(cellX, cellY, 910);
+  if (variant < 0.25) return 'town_shop';
+  if (variant < 0.62) return 'town_house_large';
+  return 'town_house_small';
+}
+
+const TOWN_HOUSE_PARTS = [
+  // Blue tiled roof: two rows of three original 16×16 Kenney tiles.
+  { frame: 48, x: 0, y: 0 }, { frame: 49, x: 1, y: 0 }, { frame: 50, x: 2, y: 0 },
+  { frame: 60, x: 0, y: 1 }, { frame: 61, x: 1, y: 1 }, { frame: 62, x: 2, y: 1 },
+  // Stone facade, two windows and a centered wooden door.
+  { frame: 76, x: 0, y: 2 }, { frame: 84, x: 1, y: 2 }, { frame: 76, x: 2, y: 2 },
+  { frame: 77, x: 0, y: 3 }, { frame: 85, x: 1, y: 3 }, { frame: 77, x: 2, y: 3 },
+] as const;
+
+function addKenneyTownHouse(
+  scene: Phaser.Scene,
+  groundX: number,
+  groundY: number,
+): Phaser.GameObjects.Image[] {
+  const scale = 2.5;
+  const tileSize = 16 * scale;
+  const left = groundX - (tileSize * 3) / 2;
+  const top = groundY - tileSize * 4 + 3;
+  const depth = groundY + 3;
+
+  return TOWN_HOUSE_PARTS.map(({ frame, x, y }) => {
+    const part = scene.add.image(left + x * tileSize, top + y * tileSize, SHEET_TOWN, frame);
+    part.setOrigin(0, 0);
+    part.setScale(scale);
+    part.setDepth(depth);
+    return part;
+  });
+}
+
 function buildChunkTiles(
   scene: Phaser.Scene,
   baseX: number,
@@ -72,12 +119,21 @@ function buildChunkTiles(
       }
       const propInfo = pickPropForTile(tileType, wx, wy);
       if (propInfo) {
-        const prop = scene.add.image(screenPos.x, screenPos.y - 12, propInfo.sheet, propInfo.frame);
+        const isCompleteTree = Boolean(propInfo.texture);
+        const prop = isCompleteTree
+          ? scene.add.image(screenPos.x, screenPos.y - 4, propInfo.texture!)
+          : scene.add.image(screenPos.x, screenPos.y - 12, propInfo.sheet, propInfo.frame);
         prop.setOrigin(0.5, 1);
-        prop.setScale(2.5);
-        prop.setDepth(screenPos.y - 5000);
-        prop.setAlpha(0.92);
+        prop.setScale(isCompleteTree ? 1.35 : 2.5);
+        // Sort by the tree's ground contact point so the player can pass behind/in front.
+        prop.setDepth(screenPos.y + 2);
+        prop.setAlpha(1);
         renderedTiles.push(prop);
+      }
+
+      // Assemble a complete house from original Kenney Tiny Town tiles.
+      if (getTownBuildingAt(tileType, wx, wy)) {
+        renderedTiles.push(...addKenneyTownHouse(scene, screenPos.x, screenPos.y));
       }
     }
   }

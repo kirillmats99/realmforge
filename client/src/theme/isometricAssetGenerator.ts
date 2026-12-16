@@ -31,11 +31,46 @@ const XP_ORB_TEXTURES = [
 
 export function generateIsometricTextures(scene: Phaser.Scene): void {
   generateTerrainTextures(scene);
+  generateTreeTextures(scene);
   generatePlayerTexture(scene);
   generateEnemyTexture(scene);
   generateGroundItemTextures(scene);
   generateTownTouchpointTextures(scene);
   generateParticleTextures(scene);
+}
+
+function generateTreeTextures(scene: Phaser.Scene): void {
+  const variants = [
+    { key: 'world_tree_oak', leaf: 0x438b45, light: 0x72b957, shade: 0x28613a },
+    { key: 'world_tree_round', leaf: 0x559c4b, light: 0x8bc85c, shade: 0x326d3d },
+    { key: 'world_tree_pine', leaf: 0x286b50, light: 0x4c9870, shade: 0x194b3c },
+    { key: 'world_tree_autumn', leaf: 0xc77a32, light: 0xe7ad4d, shade: 0x8c4d2c },
+  ] as const;
+
+  for (const tree of variants) {
+    createTexture(scene, tree.key, 48, 64, (g) => {
+      // One complete tree: shadow, trunk and a connected canopy.
+      g.fillStyle(0x17251a, 0.22);
+      g.fillEllipse(24, 58, 30, 8);
+      g.fillStyle(0x69452d, 1);
+      g.fillRect(20, 38, 8, 20);
+      g.fillStyle(0x98633b, 1);
+      g.fillRect(22, 38, 3, 18);
+      g.fillStyle(tree.shade, 1);
+      g.fillEllipse(24, 27, 38, 34);
+      g.fillEllipse(13, 30, 20, 22);
+      g.fillEllipse(35, 30, 20, 22);
+      g.fillStyle(tree.leaf, 1);
+      g.fillEllipse(24, 23, 34, 30);
+      g.fillEllipse(13, 27, 17, 18);
+      g.fillEllipse(35, 27, 17, 18);
+      g.fillStyle(tree.light, 0.95);
+      g.fillEllipse(19, 17, 15, 13);
+      g.fillEllipse(30, 22, 13, 12);
+      g.fillStyle(0xffffff, 0.12);
+      g.fillEllipse(17, 15, 7, 5);
+    });
+  }
 }
 
 function generateTerrainTextures(scene: Phaser.Scene): void {

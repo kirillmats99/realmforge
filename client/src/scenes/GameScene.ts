@@ -121,6 +121,11 @@ export class GameScene extends Phaser.Scene {
   private keyD!: Phaser.Input.Keyboard.Key;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private lastMoveSendTime = 0;
+  private touchMove = { x: 0, y: 0 };
+  private readonly handleTouchMove = (event: Event) => {
+    const detail = (event as CustomEvent<{ x: number; y: number }>).detail;
+    this.touchMove = { x: detail?.x ?? 0, y: detail?.y ?? 0 };
+  };
 
   // Auras (visual range indicators)
   private attackAura!: Phaser.GameObjects.Graphics;
@@ -168,6 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.attackCooldown = 0;
     this.lastAutoPickupTime = 0;
     this.lastMoveSendTime = 0;
+    this.touchMove = { x: 0, y: 0 };
     this.hasShownCraftingLocationTip = false;
     this.activeEffects.forEach(eff => {
       eff.particle?.destroy();
@@ -212,6 +218,13 @@ export class GameScene extends Phaser.Scene {
     this.healthBars = new HealthBars(this);
 
     this.townTouchpoints = new TownTouchpoints(this);
+
+    // Touch joystick input from the HTML mobile controls.
+    window.addEventListener('realmforge:touchmove', this.handleTouchMove);
+    this.lifecycle.onCleanup(() => {
+      window.removeEventListener('realmforge:touchmove', this.handleTouchMove);
+      this.touchMove = { x: 0, y: 0 };
+    });
 
     // --- Input handling ---
     this.input.on('pointerdown', this.handlePointerDown, this);
@@ -509,10 +522,15 @@ export class GameScene extends Phaser.Scene {
     if (!isDead.value) {
       let dx = 0;
       let dy = 0;
-      if (this.keyW.isDown || this.cursors.up.isDown) dy -= 1;
-      if (this.keyS.isDown || this.cursors.down.isDown) dy += 1;
-      if (this.keyA.isDown || this.cursors.left.isDown) dx -= 1;
-      if (this.keyD.isDown || this.cursors.right.isDown) dx += 1;
+      if (Math.abs(this.touchMove.x) > 0.01 || Math.abs(this.touchMove.y) > 0.01) {
+        dx = this.touchMove.x;
+        dy = this.touchMove.y;
+      } else {
+        if (this.keyW.isDown || this.cursors.up.isDown) dy -= 1;
+        if (this.keyS.isDown || this.cursors.down.isDown) dy += 1;
+        if (this.keyA.isDown || this.cursors.left.isDown) dx -= 1;
+        if (this.keyD.isDown || this.cursors.right.isDown) dx += 1;
+      }
 
       if (dx !== 0 || dy !== 0) {
         const len = Math.sqrt(dx * dx + dy * dy);
