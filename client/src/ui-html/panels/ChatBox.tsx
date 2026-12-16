@@ -118,7 +118,7 @@ export function ChatBox() {
   return (
     <div
       data-interactive
-      class="fixed bottom-4 left-4 w-[360px] max-w-[calc(100vw-2rem)] flex flex-col rounded border border-rf-border-muted bg-rf-surface/80 backdrop-blur-sm shadow-lg shadow-rf-shadow/40"
+      class="rf-chat-box fixed bottom-4 left-4 w-[360px] max-w-[calc(100vw-2rem)] flex flex-col rounded border border-rf-border-muted bg-rf-surface/80 backdrop-blur-sm shadow-lg shadow-rf-shadow/40"
       onMouseEnter={() => InputGate.claimPointer('chat')}
       onMouseLeave={() => InputGate.releasePointer('chat')}
     >
