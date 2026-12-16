@@ -546,3 +546,29 @@ body {
     overscroll-behavior: contain;
   }
 }
+
+
+/* Mobile control spacing: keep chat, skills and movement controls in separate zones. */
+@media (max-width: 760px), (pointer: coarse) {
+  #ui-root .rf-chat-box {
+    left: 50% !important;
+    top: max(116px, calc(var(--rf-safe-top) + 108px)) !important;
+    bottom: auto !important;
+    transform: translateX(-50%);
+    width: min(220px, 72vw) !important;
+    max-height: 36px;
+  }
+  #ui-root .rf-skill-hotbar {
+    bottom: max(174px, calc(var(--rf-safe-bottom) + 164px)) !important;
+    gap: 4px !important;
+    padding: 4px;
+  }
+  #ui-root .rf-skill-hotbar button {
+    width: clamp(36px, 10vw, 40px);
+    height: clamp(36px, 10vw, 40px);
+    min-height: 36px;
+  }
+  #ui-root .rf-skill-hotbar button > span:first-of-type {
+    font-size: 17px;
+  }
+}
