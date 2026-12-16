@@ -190,3 +190,14 @@ See [CREDITS.md](CREDITS.md) for full attributions.
 - [Phaser](https://phaser.io/) for the game framework
 - [Preact](https://preactjs.com/) for the lightweight UI layer
 - The Rust community for the incredible async ecosystem
+
+
+## Telegram Mini App authentication
+
+The client signs in automatically when opened inside the Telegram Mini App. The server verifies Telegram's signed `initData`; never accept a Telegram user ID supplied separately by the browser.
+
+Configure the bot token as a server environment variable named `TELEGRAM_BOT_TOKEN`. Do not commit the token to Git or place it in client-side environment variables. For GitHub Codespaces, add it under the repository's **Settings → Secrets and variables → Codespaces**, then restart the server process so it receives the secret.
+
+For local server development, set `TELEGRAM_BOT_TOKEN` in the server process environment before starting the Rust server. Opening the client directly in a normal browser will show an instruction to launch it from Telegram.
+
+**Current storage limitation:** player accounts and character data are still held in server memory. They survive reconnects while the server stays running, but are lost when the server restarts. Persistent database storage is a separate required step before a production launch.
