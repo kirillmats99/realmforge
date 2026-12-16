@@ -3,6 +3,147 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
+const { Pool } = require('pg');
+
+const pool = process.env.DATABASE_URL ? new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 5,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  ...(process.env.PGSSLMODE === 'require' ? { ssl: { rejectUnauthorized: false } } : {})
+}) : null;
+let databaseReady = false;
+async function initializeDatabase() {
+  if (!pool) return false;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS lw_payment_orders (
+      id UUID PRIMARY KEY,
+      payload VARCHAR(128) UNIQUE NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      currency TEXT NOT NULL DEFAULT 'XTR',
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      paid_at TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS lw_star_payments (
+      id BIGSERIAL PRIMARY KEY,
+      order_id UUID NOT NULL UNIQUE REFERENCES lw_payment_orders(id),
+      telegram_payment_charge_id TEXT UNIQUE NOT NULL,
+      provider_payment_charge_id TEXT,
+      telegram_user_id TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS lw_case_entitlements (
+      id UUID PRIMARY KEY,
+      order_id UUID NOT NULL UNIQUE REFERENCES lw_payment_orders(id),
+      telegram_user_id TEXT NOT NULL,
+      case_id TEXT NOT NULL,
+      room_code TEXT UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS lw_case_entitlements_owner_idx
+      ON lw_case_entitlements (telegram_user_id, case_id, room_code);
+  `);
+  databaseReady = true;
+  return true;
+}
+function webhookSecret() {
+  return crypto.createHash('sha256').update(String(process.env.TELEGRAM_BOT_TOKEN || '') + ':last-witness-webhook').digest('hex');
+}
+async function telegramApi(method, body) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not configured');
+  const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.description || ('Telegram API ' + method + ' failed'));
+  return data.result;
+}
+async function configureTelegramWebhook() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const base = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL;
+  if (!token || !base) return;
+  const url = base.replace(/\\/$/, '') + '/telegram-webhook';
+  try {
+    const info = await (await fetch('https://api.telegram.org/bot' + token + '/getWebhookInfo')).json();
+    if (!info.ok) throw new Error(info.description || 'getWebhookInfo failed');
+    const current = info.result && info.result.url || '';
+    if (current && current !== url) {
+      console.warn('Telegram webhook is already configured to another URL; leaving it unchanged.');
+      return;
+    }
+    if (!current) await telegramApi('setWebhook', {
+      url, secret_token: webhookSecret(), allowed_updates: ['message', 'pre_checkout_query']
+    });
+    console.log('Telegram payment webhook configured.');
+  } catch (error) {
+    console.error('Telegram webhook setup failed:', error.message);
+  }
+}
+async function processTelegramUpdate(update) {
+  if (update.pre_checkout_query) {
+    const q = update.pre_checkout_query;
+    let valid = false;
+    if (databaseReady && q.currency === 'XTR') {
+      const result = await pool.query(
+        'SELECT id FROM lw_payment_orders WHERE payload=$1 AND telegram_user_id=$2 AND amount=$3 AND currency=$4 AND status=$5',
+        [q.invoice_payload, String(q.from.id), q.total_amount, q.currency, 'pending']
+      );
+      valid = result.rowCount === 1;
+    }
+    await telegramApi('answerPreCheckoutQuery', {
+      pre_checkout_query_id: q.id,
+      ok: valid,
+      ...(!valid ? { error_message: 'Заказ не найден или уже недействителен. Вернитесь в игру и создайте новый.' } : {})
+    });
+    return;
+  }
+  const message = update.message;
+  const payment = message && message.successful_payment;
+  if (!payment || !databaseReady || !message.from) return;
+  if (payment.currency !== 'XTR' || !payment.telegram_payment_charge_id) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const orderResult = await client.query(
+      'SELECT * FROM lw_payment_orders WHERE payload=$1 AND telegram_user_id=$2 FOR UPDATE',
+      [payment.invoice_payload, String(message.from.id)]
+    );
+    const order = orderResult.rows[0];
+    if (!order || order.amount !== payment.total_amount || order.currency !== payment.currency) {
+      await client.query('ROLLBACK');
+      console.error('Rejected Telegram payment: order/user/amount mismatch.');
+      return;
+    }
+    if (order.status === 'paid') {
+      await client.query('ROLLBACK');
+      return;
+    }
+    await client.query(
+      'INSERT INTO lw_star_payments (order_id, telegram_payment_charge_id, provider_payment_charge_id, telegram_user_id, amount, currency) VALUES ($1,$2,$3,$4,$5,$6)',
+      [order.id, payment.telegram_payment_charge_id, payment.provider_payment_charge_id || null, String(message.from.id), payment.total_amount, payment.currency]
+    );
+    await client.query("UPDATE lw_payment_orders SET status='paid', paid_at=NOW() WHERE id=$1", [order.id]);
+    if (order.item_id.startsWith('case_')) {
+      await client.query(
+        'INSERT INTO lw_case_entitlements (id, order_id, telegram_user_id, case_id) VALUES ($1,$2,$3,$4) ON CONFLICT (order_id) DO NOTHING',
+        [crypto.randomUUID(), order.id, String(message.from.id), order.item_id]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Could not record Telegram payment:', error.message);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 const PORT = process.env.PORT || 10000;
 const ROOT = path.join(__dirname, 'public');
@@ -75,10 +216,50 @@ function resolvePlayerIdentity(msg) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size})); }
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size, database:databaseReady})); }
+  if (req.url === '/telegram-webhook' && req.method === 'POST') {
+    if (req.headers['x-telegram-bot-api-secret-token'] !== webhookSecret()) { res.writeHead(403); return res.end('Forbidden'); }
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; if (raw.length > 1000000) { res.writeHead(413); return res.end('Payload too large'); } }
+    try { await processTelegramUpdate(JSON.parse(raw)); res.writeHead(200); return res.end('OK'); }
+    catch (error) { console.error('Telegram webhook error:', error.message); res.writeHead(500); return res.end('Webhook error'); }
+  }
+  if (req.url === '/api/create-invoice' && req.method === 'POST') {
+    if (!databaseReady || !process.env.TELEGRAM_BOT_TOKEN) { res.writeHead(503, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Платежи временно недоступны.'})); }
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; if (raw.length > 20000) { res.writeHead(413); return res.end(JSON.stringify({error:'Request too large'})); } }
+    try {
+      const body = JSON.parse(raw || '{}');
+      const verified = validateTelegramInitData(body.initData);
+      if (!verified) { res.writeHead(401, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Не удалось подтвердить Telegram-профиль.'})); }
+      const item = shopCatalog.find(x => x.id === body.itemId);
+      if (!item || item.price <= 0 || item.purchasable !== true || item.status === 'Скоро') {
+        res.writeHead(409, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Это расследование пока недоступно для покупки.'}));
+      }
+      const orderId = crypto.randomUUID();
+      const payload = 'lw_' + orderId.replace(/-/g, '');
+      await pool.query(
+        'INSERT INTO lw_payment_orders (id,payload,telegram_user_id,item_id,amount,currency,status) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [orderId,payload,String(verified.user.id),item.id,item.price,'XTR','pending']
+      );
+      const invoiceUrl = await telegramApi('createInvoiceLink', {
+        title: item.title.slice(0,32),
+        description: item.description.slice(0,255),
+        payload,
+        currency: 'XTR',
+        prices: [{label:item.title,amount:item.price}]
+      });
+      res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'});
+      return res.end(JSON.stringify({invoiceUrl,orderId}));
+    } catch (error) {
+      console.error('Invoice creation failed:', error.message);
+      res.writeHead(500, {'content-type':'application/json'});
+      return res.end(JSON.stringify({error:'Не удалось создать счёт. Попробуйте позже.'}));
+    }
+  }
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
-  if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:false,purchasePolicy:{payer:'room_creator',partnerPrice:0,scope:'one_room_one_case',description:'Одну покупку совершает создатель комнаты; второй участник этой комнаты получает доступ бесплатно.'},items:shopCatalog})); }
+  if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:!!(databaseReady && process.env.TELEGRAM_BOT_TOKEN && shopCatalog.some(x=>x.purchasable===true && x.status!=='Скоро')),purchasePolicy:{payer:'room_creator',partnerPrice:0,scope:'one_room_one_case',description:'Одну покупку совершает создатель комнаты; второй участник этой комнаты получает доступ бесплатно.'},items:shopCatalog})); }
   const file = path.normalize(path.join(ROOT, pathname));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(file, (err, data) => {
@@ -96,16 +277,27 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, presentations:room.presentations, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, caseId:room.caseId||'case_001', players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, presentations:room.presentations, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
-  ws.on('message', raw => {
+  ws.on('message', async raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       const identity=resolvePlayerIdentity(msg);
       if (!identity) return send(ws,{type:'error',message:'Не удалось подтвердить Telegram. Откройте игру через @Detectivibot и попробуйте снова.'});
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const caseId=String(msg.caseId||'case_001');
+      let entitlementId=null;
+      if (caseId!=='case_001') {
+        if (!databaseReady || !identity.telegramId) return send(ws,{type:'error',message:'Для платного расследования войдите через Telegram и убедитесь, что покупка завершена.'});
+        const claim=await pool.query(
+          'UPDATE lw_case_entitlements SET room_code=$1 WHERE id=(SELECT id FROM lw_case_entitlements WHERE telegram_user_id=$2 AND case_id=$3 AND room_code IS NULL ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id',
+          [code,identity.telegramId,caseId]
+        );
+        if (!claim.rowCount) return send(ws,{type:'error',message:'У вас нет свободной покупки этого расследования. Откройте магазин.'});
+        entitlementId=claim.rows[0].id;
+      }
+      const room={code,caseId,entitlementId,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,identity.name,identity.telegramId); return;
     }
     if (msg.type === 'join') {
@@ -277,4 +469,11 @@ function join(ws,room,name,telegramId=null) {
   send(ws,{type:'joined',id,name:clean,code:room.code}); broadcast(room);
 
 }
-server.listen(PORT,'0.0.0.0',()=>console.log('Last Witness listening on '+PORT));
+(async () => {
+  try { await initializeDatabase(); console.log('PostgreSQL ready.'); }
+  catch (error) { databaseReady=false; console.error('PostgreSQL initialization failed:', error.message); }
+  server.listen(PORT,'0.0.0.0',()=>{
+    console.log('Last Witness listening on '+PORT);
+    configureTelegramWebhook();
+  });
+})();
