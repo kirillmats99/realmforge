@@ -67,6 +67,22 @@ export function MobileControls() {
           <button onClick={() => togglePanel('leaderboard')}>📊 Рейтинг</button>
           <button onClick={() => togglePanel('mail')}>✉️ Почта</button>
           <button onClick={() => togglePanel('settings')}>⚙️ Настройки</button>
+          <button onClick={() => togglePanel('bank')}>🏦 Банк</button>
+          <button onClick={() => togglePanel('crafting')}>⚒️ Ремесло</button>
+          <button onClick={() => togglePanel('marketplace')}>🛒 Торговля</button>
+          <button onClick={() => togglePanel('combatlog')}>⚔️ Журнал боя</button>
+          <button onClick={() => togglePanel('enchant')}>💎 Зачарование</button>
+          <button onClick={() => togglePanel('fishing')}>🎣 Рыбалка</button>
+          <button onClick={() => togglePanel('factions')}>🚩 Фракции</button>
+          <button onClick={() => togglePanel('mining')}>⛏️ Добыча</button>
+          <button onClick={() => togglePanel('pets')}>🐾 Питомцы</button>
+          <button onClick={() => togglePanel('arena')}>🏟️ Арена</button>
+          <button onClick={() => togglePanel('dailyquests')}>📅 Ежедневные задания</button>
+          <button onClick={() => togglePanel('dungeonFinder')}>🕳️ Поиск подземелья</button>
+          <button onClick={() => togglePanel('bestiary')}>📖 Бестиарий</button>
+          <button onClick={() => togglePanel('blessings')}>🙏 Благословения</button>
+          <button onClick={() => togglePanel('bounty')}>🎯 Контракты</button>
+          <button onClick={() => togglePanel('runes')}>🔮 Руны</button>
         </div>
       )}
     </div>
