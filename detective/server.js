@@ -32,14 +32,14 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name})), unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -50,7 +50,25 @@ wss.on('connection', ws => {
     }
     const room=ws.room; if (!room) return;
     const player=room.players.get(ws.playerId); if (!player) return;
-    if (msg.type==='unlock' && typeof msg.id==='string' && msg.id.length<60) {
+    if (msg.type==='ready') {
+      if (room.started) return;
+      player.ready=!!msg.ready;
+      broadcast(room);
+    } else if (msg.type==='start-game') {
+      const players=[...room.players.values()];
+      if (player.id!==room.hostId) return send(ws,{type:'error',message:'Начать игру может только создатель комнаты.'});
+      if (players.length!==2) return send(ws,{type:'error',message:'Сначала дождитесь второго игрока.'});
+      if (!players.every(p=>p.ready)) return send(ws,{type:'error',message:'Оба игрока должны подтвердить готовность.'});
+      room.started=true; room.sceneIndex=0; room.introComplete=false; broadcast(room);
+    } else if (msg.type==='comic-next') {
+      if (!room.started || room.introComplete || player.id!==room.hostId) return;
+      room.sceneIndex=Math.min(6,room.sceneIndex+1);
+      if (room.sceneIndex>=6) {
+        room.introComplete=true;
+        if (!room.callTimer && !room.callStarted) room.callTimer=setTimeout(()=>startCall(room),45000);
+      }
+      broadcast(room);
+    } else if (msg.type==='unlock' && typeof msg.id==='string' && msg.id.length<60) {
       if (!room.unlocked.includes(msg.id)) room.unlocked.push(msg.id);
       if (boardEvidence.has(msg.id) && !room.boardPositions[msg.id]) { const n=Object.keys(room.boardPositions).length; room.boardPositions[msg.id]={x:55+(n%3)*315,y:55+Math.floor(n/3)*205}; }
       room.messages.push({system:true,text:player.name+' открыл(а) новый материал расследования.'});
@@ -112,8 +130,8 @@ function startCall(room) {
 }
 function join(ws,room,name) {
   const id=crypto.randomUUID(); const clean=String(name||'Следователь').trim().slice(0,24)||'Следователь';
-  ws.room=room; ws.playerId=id; room.players.set(id,{id,name:clean,ws});
+  ws.room=room; ws.playerId=id; const isHost=!room.hostId; if(isHost)room.hostId=id; room.players.set(id,{id,name:clean,ws,ready:false});
   send(ws,{type:'joined',id,name:clean,code:room.code}); broadcast(room);
-  if(room.players.size===2 && !room.callStarted && !room.callTimer) room.callTimer=setTimeout(()=>startCall(room),45000);
+
 }
 server.listen(PORT,'0.0.0.0',()=>console.log('Last Witness listening on '+PORT));
