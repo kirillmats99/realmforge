@@ -106,29 +106,6 @@ export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
   crate_world:     { sheet: SHEET_DUNGEON, frame: 75 },
 };
 
-// Town building props (to be verified with actual tile viewing)
-export const TOWN_BUILDINGS: Record<string, { sheet: string; frame: number }> = {
-  house_small:  { sheet: SHEET_TOWN, frame: 36 },
-  house_medium: { sheet: SHEET_TOWN, frame: 37 },
-  shop:         { sheet: SHEET_TOWN, frame: 38 },
-};
-
-/**
- * Place a small number of building sprites inside town tiles.
- * The coordinate hash keeps placement stable across chunk reloads.
- */
-export function pickTownBuildingForTile(
-  tileType: number,
-  gridX: number,
-  gridY: number,
-): { sheet: string; frame: number } | null {
-  if (tileType !== 7 || propHash(gridX, gridY, 901) >= 0.012) return null;
-
-  const buildingKeys = Object.keys(TOWN_BUILDINGS);
-  const index = Math.floor(propHash(gridX, gridY, 902) * buildingKeys.length);
-  return TOWN_BUILDINGS[buildingKeys[index]] ?? null;
-}
-
 // === Prop placement config per terrain type ===
 export interface PropConfig {
   props: string[];      // keys into WORLD_PROPS
@@ -160,7 +137,7 @@ export const TERRAIN_PROPS: Record<number, PropConfig> = {
   // 5 = forest
   5: {
     props: ['tree_green_1', 'tree_green_2', 'tree_green_3', 'tree_pine', 'tree_fruit', 'tree_autumn_1', 'tree_autumn_2', 'bush_1', 'bush_2', 'stump', 'log'],
-    density: 0.3,
+    density: 0.58,
   },
   // 6 = swamp
   6: {
