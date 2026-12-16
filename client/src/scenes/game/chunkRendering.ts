@@ -6,7 +6,7 @@ import {
 } from '../../network/WebSocketClient';
 import { worldToScreen } from '../../utils/IsoMath';
 import { CHUNK_SIZE } from '../../utils/Constants';
-import { pickPropForTile, propHash } from '../../theme/spriteMapping';
+import { pickPropForTile, pickTownBuildingForTile, propHash } from '../../theme/spriteMapping';
 import { TERRAIN_ORIGIN_Y } from '../../theme/isometricAssetGenerator';
 
 const TILE_KEYS: Record<number, string> = {
@@ -70,14 +70,30 @@ function buildChunkTiles(
       if (isWater) {
         waterTiles.push({ img: tile, phase });
       }
-      const propInfo = pickPropForTile(tileType, wx, wy);
-      if (propInfo) {
-        const prop = scene.add.image(screenPos.x, screenPos.y - 12, propInfo.sheet, propInfo.frame);
-        prop.setOrigin(0.5, 1);
-        prop.setScale(2.5);
-        prop.setDepth(screenPos.y - 5000);
-        prop.setAlpha(0.92);
-        renderedTiles.push(prop);
+      // Town buildings use the original Tiny Town spritesheet.
+      // Keep them sparse so paths and player movement remain readable.
+      const buildingInfo = pickTownBuildingForTile(tileType, wx, wy);
+      if (buildingInfo) {
+        const building = scene.add.image(
+          screenPos.x,
+          screenPos.y - 12,
+          buildingInfo.sheet,
+          buildingInfo.frame,
+        );
+        building.setOrigin(0.5, 1);
+        building.setScale(3);
+        building.setDepth(screenPos.y - 4500);
+        renderedTiles.push(building);
+      } else {
+        const propInfo = pickPropForTile(tileType, wx, wy);
+        if (propInfo) {
+          const prop = scene.add.image(screenPos.x, screenPos.y - 12, propInfo.sheet, propInfo.frame);
+          prop.setOrigin(0.5, 1);
+          prop.setScale(2.5);
+          prop.setDepth(screenPos.y - 5000);
+          prop.setAlpha(0.92);
+          renderedTiles.push(prop);
+        }
       }
     }
   }
