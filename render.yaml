@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: realmforge
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: RUST_LOG
+        value: realmforge_server=info,tower_http=info
