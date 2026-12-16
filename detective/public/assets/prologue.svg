@@ -5,24 +5,48 @@
  <linearGradient id="lamp" x2="0" y2="1"><stop stop-color="#f8c56d" stop-opacity=".8"/><stop offset="1" stop-color="#f8c56d" stop-opacity="0"/></linearGradient>
  <filter id="shadow"><feGaussianBlur stdDeviation="7"/></filter>
  <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#e2c99d" opacity=".17"/></pattern>
+<linearGradient id="filmShade" x2="0" y2="1"><stop stop-color="#030609" stop-opacity=".36"/><stop offset=".48" stop-color="#15100b" stop-opacity=".08"/><stop offset="1" stop-color="#030405" stop-opacity=".48"/></linearGradient>
 </defs>
 <symbol id="p1" viewBox="0 0 600 340">
- <rect width="600" height="340" fill="url(#sky)"/><path d="M0 245L80 195 140 220 225 160 300 205 390 150 470 210 600 175V340H0" fill="#101214"/>
- <path d="M130 300V160L220 105 310 160V300Z" fill="#30261e" stroke="#9d8058" stroke-width="5"/><path d="M195 300V202H247V300" fill="#0b1017"/><path d="M220 105V65h30v58M175 160V95h30v65M267 160V95h30v65" fill="#25201b" stroke="#8c704a" stroke-width="4"/><path d="M130 160l90-55 90 55" fill="none" stroke="#c09a64" stroke-width="6"/><path d="M0 0L600 340M70 0L600 300M210 0L600 220M410 0L600 110" stroke="#9eb6c5" stroke-opacity=".22" stroke-width="3"/><path d="M0 315H600" stroke="#a48659" stroke-width="3"/><rect width="600" height="340" fill="url(#dots)"/>
-</symbol>
+ <image href="https://images.unsplash.com/photo-1718286111463-a2bdc0ea91a7?auto=format&fit=crop&w=1400&q=82" x="0" y="0" width="600" height="340" preserveAspectRatio="xMidYMid slice"/>
+ <rect width="600" height="340" fill="#080a10" opacity=".24"/>
+ <rect width="600" height="340" fill="url(#filmShade)"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#d7b77d" stroke-opacity=".22" stroke-width="5"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="18"/>
+ </symbol>
 <symbol id="p2" viewBox="0 0 600 340">
- <rect width="600" height="340" fill="url(#room)"/><rect x="38" y="35" width="160" height="200" fill="#101720" stroke="#a98a5a" stroke-width="8"/><path d="M118 35V235M38 135H198" stroke="#90734e" stroke-width="5"/><path d="M38 35L198 235M198 35L38 235" stroke="#6b8491" stroke-width="3" opacity=".45"/><ellipse cx="390" cy="284" rx="190" ry="25" fill="#080909"/><path d="M235 245L275 175H505L545 245Z" fill="#35251a" stroke="#a27c4c" stroke-width="5"/><path d="M310 175V145H450V175" fill="#211914" stroke="#a27c4c" stroke-width="4"/><circle cx="365" cy="156" r="8" fill="#f3c878"/><circle cx="410" cy="156" r="8" fill="#f3c878"/><path d="M360 155L360 80M415 155L415 80" stroke="#e9b65e" stroke-width="3"/><path d="M360 80Q390 15 415 80" fill="url(#lamp)"/><rect width="600" height="340" fill="url(#dots)"/>
-</symbol>
+ <image href="https://images.unsplash.com/photo-1646706751203-5b30c16bb137?auto=format&fit=crop&w=1400&q=82" x="0" y="0" width="600" height="340" preserveAspectRatio="xMidYMid slice"/>
+ <rect width="600" height="340" fill="#080a10" opacity=".24"/>
+ <rect width="600" height="340" fill="url(#filmShade)"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#d7b77d" stroke-opacity=".22" stroke-width="5"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="18"/>
+ </symbol>
 <symbol id="p3" viewBox="0 0 600 340">
- <rect width="600" height="340" fill="#211b18"/><rect x="70" y="35" width="460" height="270" rx="5" fill="#392b20" stroke="#a88859" stroke-width="5"/><path d="M100 75H500M100 90H500" stroke="#755638" stroke-width="4"/><path d="M160 305V180Q160 120 225 120Q290 120 290 180V305" fill="#11161b"/><ellipse cx="225" cy="110" rx="42" ry="52" fill="#b88c64"/><path d="M183 108Q180 42 228 45Q278 45 270 120L250 82Q222 62 192 88Z" fill="#25201d"/><path d="M195 110h20m22 0h18" stroke="#201713" stroke-width="4"/><path d="M350 115H470V240H350Z" fill="#d0b98d"/><path d="M365 145H455M365 170H455M365 195H430" stroke="#4b3929" stroke-width="4"/><path d="M350 115l120 125" stroke="#a34031" stroke-width="4"/><rect width="600" height="340" fill="url(#dots)"/>
-</symbol>
+ <image href="https://images.unsplash.com/photo-1783056098759-486a958c6cbf?auto=format&fit=crop&w=1400&q=82" x="0" y="0" width="600" height="340" preserveAspectRatio="xMidYMid slice"/>
+ <rect width="600" height="340" fill="#080a10" opacity=".24"/>
+ <rect width="600" height="340" fill="url(#filmShade)"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#d7b77d" stroke-opacity=".22" stroke-width="5"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="18"/>
+ </symbol>
 <symbol id="p4" viewBox="0 0 600 340">
- <rect width="600" height="340" fill="#17191d"/><path d="M0 280H600" stroke="#70543a" stroke-width="6"/><g fill="#0c1015" stroke="#9d8058" stroke-width="4"><path d="M60 280V145Q60 90 112 90Q164 90 164 145V280Z"/><path d="M210 280V125Q210 70 262 70Q314 70 314 125V280Z"/><path d="M365 280V145Q365 90 417 90Q469 90 469 145V280Z"/></g><g fill="#b58a60"><ellipse cx="112" cy="130" rx="24" ry="30"/><ellipse cx="262" cy="110" rx="24" ry="30"/><ellipse cx="417" cy="130" rx="24" ry="30"/></g><path d="M110 165L112 280M260 145L262 280M415 165L417 280" stroke="#9d8058" stroke-width="5"/><path d="M0 50L600 290" stroke="#b48b59" stroke-width="2" opacity=".4"/><rect width="600" height="340" fill="url(#dots)"/>
-</symbol>
+ <image href="https://images.unsplash.com/photo-1643377542157-99355fbf2dd8?auto=format&fit=crop&w=1400&q=82" x="0" y="0" width="600" height="340" preserveAspectRatio="xMidYMid slice"/>
+ <rect width="600" height="340" fill="#080a10" opacity=".24"/>
+ <rect width="600" height="340" fill="url(#filmShade)"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#d7b77d" stroke-opacity=".22" stroke-width="5"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="18"/>
+ </symbol>
 <symbol id="p5" viewBox="0 0 600 340">
- <rect width="600" height="340" fill="#17191b"/><circle cx="300" cy="165" r="118" fill="#b89a6b" stroke="#e0c28d" stroke-width="10"/><circle cx="300" cy="165" r="96" fill="#161a1c"/><g stroke="#d7c095" stroke-width="6"><path d="M300 75V92M300 238V255M210 165H227M373 165H390M236 101L249 114M351 216L364 229M364 101L351 114M249 216L236 229"/></g><path d="M300 165L300 105M300 165L365 192" stroke="#e5c994" stroke-width="8" stroke-linecap="round"/><circle cx="300" cy="165" r="9" fill="#e5bd71"/><path d="M30 290H570" stroke="#846744" stroke-width="3"/><path d="M70 290L170 235M530 290L430 235" stroke="#846744" stroke-width="3"/><rect width="600" height="340" fill="url(#dots)"/>
-</symbol>
+ <image href="https://images.unsplash.com/photo-1754905947345-b68bebbb0aa5?auto=format&fit=crop&w=1400&q=82" x="0" y="0" width="600" height="340" preserveAspectRatio="xMidYMid slice"/>
+ <rect width="600" height="340" fill="#080a10" opacity=".24"/>
+ <rect width="600" height="340" fill="url(#filmShade)"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#d7b77d" stroke-opacity=".22" stroke-width="5"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="18"/>
+ </symbol>
 <symbol id="p6" viewBox="0 0 600 340">
- <rect width="600" height="340" fill="#10151b"/><path d="M115 0H485V340H115Z" fill="#30271f" stroke="#a4875c" stroke-width="8"/><path d="M155 0V340M445 0V340" stroke="#5d4831" stroke-width="5"/><rect x="195" y="55" width="210" height="250" fill="#171513" stroke="#c09a62" stroke-width="7"/><circle cx="380" cy="180" r="8" fill="#e6bc73"/><path d="M0 290H600" stroke="#a18358" stroke-width="3"/><path d="M0 0L600 340M0 340L600 0" stroke="#8095a3" stroke-opacity=".18" stroke-width="3"/><ellipse cx="300" cy="318" rx="170" ry="12" fill="#050607" filter="url(#shadow)"/><rect width="600" height="340" fill="url(#dots)"/>
-</symbol>
+ <image href="https://images.unsplash.com/photo-1766802106922-f9bbec6ba516?auto=format&fit=crop&w=1400&q=82" x="0" y="0" width="600" height="340" preserveAspectRatio="xMidYMid slice"/>
+ <rect width="600" height="340" fill="#080a10" opacity=".24"/>
+ <rect width="600" height="340" fill="url(#filmShade)"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#d7b77d" stroke-opacity=".22" stroke-width="5"/>
+ <path d="M0 0H600V340H0Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="18"/>
+ </symbol>
 </svg>
