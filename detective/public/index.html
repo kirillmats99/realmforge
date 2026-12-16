@@ -106,7 +106,7 @@ function renderInterview(i){const s=suspects[i];const opened=j=>roomState.unlock
 
 function boardTitle(id){const m=materials.find(x=>x.id===id);return m?m.title:id}
 function boardPosition(id){return (roomState.boardPositions&&roomState.boardPositions[id])||{x:55,y:55}}
-function boardPoint(id){const p=boardPosition(id);return {x:p.x+105,y:p.y+55}}
+function boardPoint(id){const p=boardPosition(id);const centerX=$('boardStage').clientWidth<700?145:105;return {x:p.x+centerX,y:p.y+55}}
 function updateBoardLines(){
  const svg=$('boardSvg');if(!svg||!roomState)return;
  svg.innerHTML=(roomState.boardLinks||[]).map((l,i)=>{const a=boardPoint(l.from),b=boardPoint(l.to);return '<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" />'}).join('');
