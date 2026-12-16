@@ -298,7 +298,10 @@ wss.on('connection', ws => {
     if (msg.type === 'create') {
       const identity=resolvePlayerIdentity(msg);
       if (!identity) return send(ws,{type:'error',message:'Не удалось подтвердить Telegram. Откройте игру через @Detectivibot и попробуйте снова.'});
-      let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
+      const mode=msg.mode==='solo'?'solo':'room';
+      let code=null;
+      if(mode==='room'){do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));}
+      const entitlementSessionKey=code||('SOLO-'+crypto.randomUUID());
       const caseId=String(msg.caseId||'case_001');
       let entitlementId=null;
       if (caseId!=='case_001') {
@@ -307,7 +310,7 @@ wss.on('connection', ws => {
         try {
           claim=await pool.query(
             'UPDATE lw_case_entitlements SET room_code=$1 WHERE id=(SELECT id FROM lw_case_entitlements WHERE telegram_user_id=$2 AND case_id=$3 AND room_code IS NULL ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id',
-            [code,identity.telegramId,caseId]
+            [entitlementSessionKey,identity.telegramId,caseId]
           );
         } catch (error) {
           console.error('Could not claim case entitlement:',error.message);
@@ -316,9 +319,9 @@ wss.on('connection', ws => {
         if (!claim.rowCount) return send(ws,{type:'error',message:'У вас нет свободной покупки этого расследования. Откройте магазин.'});
         entitlementId=claim.rows[0].id;
       }
-      const mode=msg.mode==='solo'?'solo':'room';
       const room={code,caseId,entitlementId,mode,players:new Map(),hostId:null,started:mode==='solo',sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
-      rooms.set(code,room); join(ws,room,identity.name,identity.telegramId); return;
+      if(mode==='room')rooms.set(code,room);
+      join(ws,room,identity.name,identity.telegramId); return;
     }
     if (msg.type === 'join') {
       const identity=resolvePlayerIdentity(msg);
