@@ -19,7 +19,7 @@ import { ToastStack } from './hud/ToastStack';
 import { PartyHUD, PartyInviteToast } from './hud/PartyHUD';
 import { EmoteWheel } from './hud/EmoteWheel';
 import { DeathRecapWidget } from './hud/DeathRecapWidget';
-import { ItemTooltipOverlay } from './hud/ItemTooltipOverlay';
+import { ItemTooltipOverlay } from './overlays/ItemTooltipOverlay';
 import { CombatLogMini } from './panels/CombatLogPanel';
 import { ChatBox } from './panels/ChatBox';
 import { InventoryPanel } from './panels/InventoryPanel';
@@ -76,12 +76,7 @@ export function App() {
   }, []);
 
   if (!authed.value) {
-    return (
-      <>
-        <LoadingScreen />
-        <TelegramLoginScreen />
-      </>
-    );
+    return <TelegramLoginScreen />;
   }
 
   return (
