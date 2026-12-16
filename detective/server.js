@@ -68,7 +68,7 @@ async function configureTelegramWebhook() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const base = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL;
   if (!token || !base) return;
-  const url = base.replace(/\\/$/, '') + '/telegram-webhook';
+  const url = (base.endsWith('/') ? base.slice(0, -1) : base) + '/telegram-webhook';
   try {
     const info = await (await fetch('https://api.telegram.org/bot' + token + '/getWebhookInfo')).json();
     if (!info.ok) throw new Error(info.description || 'getWebhookInfo failed');
