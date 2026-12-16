@@ -11,7 +11,35 @@
   const send=data=>{const ws=window.lastWitnessSocket;if(ws&&ws.readyState===1)ws.send(JSON.stringify(data));};
   const show=(status,ringing=false)=>{$('lw-call-status').textContent=status;$('lw-call-answer').style.display=ringing?'':'none';$('lw-call-decline').style.display=ringing?'':'none';$('lw-call-listen').style.display=ringing?'none':'';$('lw-call-end').style.display=ringing?'none':'';$('lw-call-compose').style.display=ringing?'none':'flex';overlay.classList.add('open');};
   const addLine=(who,line)=>{const p=document.createElement('div');p.style.marginBottom='8px';const b=document.createElement('b');b.style.color=who==='Вы'?'#e7c37e':'#f0d7a8';b.textContent=who+': ';p.appendChild(b);p.appendChild(document.createTextNode(line));$('lw-call-transcript').appendChild(p);$('lw-call-transcript').scrollTop=$('lw-call-transcript').scrollHeight;};
-  const speak=text=>{if(!('speechSynthesis'in window)){$('lw-call-status').textContent='Голосовой синтез не поддерживается. Можно читать ответы на экране.';return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ru-RU';u.rate=.94;u.pitch=.91;const voices=speechSynthesis.getVoices();const v=voices.find(x=>/^ru/i.test(x.lang));if(v)u.voice=v;u.onstart=()=>{$('lw-call-status').textContent='Александр говорит…';};u.onend=()=>{$('lw-call-status').textContent='На линии · задайте следующий вопрос';if(callActive&&recognition&&!recognitionActive)startListening();};speechSynthesis.speak(u);};
+  const voiceProfiles={
+    'Александр Воронов':{gender:'male',rate:.91,pitch:.78},
+    'Елена':{gender:'female',rate:.96,pitch:1.12},
+    'Михаил Серебряков':{gender:'male',rate:.98,pitch:.86},
+    'Вера':{gender:'female',rate:.9,pitch:1.04},
+    'Доктор Орлов':{gender:'male',rate:.88,pitch:.72},
+    'Антон':{gender:'male',rate:1.0,pitch:.82}
+  };
+  let availableVoices=[];
+  const loadVoices=()=>{availableVoices=speechSynthesis.getVoices().filter(v=>/^ru([_-]|$)/i.test(v.lang));};
+  if('speechSynthesis'in window){loadVoices();speechSynthesis.addEventListener?.('voiceschanged',loadVoices);}
+  function chooseVoice(gender){
+    if(!availableVoices.length)loadVoices();
+    if(!availableVoices.length)return null;
+    const hints=gender==='female'?/(female|woman|elena|irina|anna|milena|alena|katya|svetlana|оксана|ирина|анна|елена|мария|наталья|светлана)/i:/(male|man|alex|dmitri|pavel|andrey|nikolai|максим|александр|дмитрий|павел|андрей|николай|иван)/i;
+    return availableVoices.find(v=>hints.test(v.name+' '+v.voiceURI))||availableVoices.find(v=>gender==='male'?/(male|man)/i.test(v.name+' '+v.voiceURI):/(female|woman)/i.test(v.name+' '+v.voiceURI))||availableVoices[0];
+  }
+  function speakAs(text,name='Александр Воронов'){
+    if(!('speechSynthesis'in window)){if($('lw-call-status'))$('lw-call-status').textContent='Озвучивание не поддерживается этим браузером.';return;}
+    speechSynthesis.cancel();
+    const profile=voiceProfiles[name]||{gender:'male',rate:.94,pitch:.9};
+    const u=new SpeechSynthesisUtterance(String(text));u.lang='ru-RU';u.rate=profile.rate;u.pitch=profile.pitch;u.volume=1;
+    const voice=chooseVoice(profile.gender);if(voice)u.voice=voice;
+    u.onstart=()=>{if($('lw-call-status'))$('lw-call-status').textContent=name+' говорит…';};
+    u.onend=()=>{if($('lw-call-status'))$('lw-call-status').textContent=callActive?'На линии · задайте следующий вопрос':'Готово';if(callActive&&recognition&&!recognitionActive)startListening();};
+    speechSynthesis.speak(u);
+  }
+  window.lastWitnessSpeak=(name,text)=>speakAs(text,name);
+  const speak=text=>speakAs(text,'Александр Воронов');
   function replyTo(raw){
     const q=String(raw||'').toLowerCase().trim();if(!q||!callActive)return;
     addLine('Вы',raw);turn++;
