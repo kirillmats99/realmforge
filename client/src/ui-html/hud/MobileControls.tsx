@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { togglePanel, showQuestPanel } from '../../store/GameStore';
+import { togglePanel, showQuestPanel, commands } from '../../store/GameStore';
 
 function sendMove(x: number, y: number) {
   window.dispatchEvent(new CustomEvent('realmforge:touchmove', { detail: { x, y } }));
@@ -83,6 +83,7 @@ export function MobileControls() {
           <button onClick={() => togglePanel('blessings')}>🙏 Благословения</button>
           <button onClick={() => togglePanel('bounty')}>🎯 Контракты</button>
           <button onClick={() => togglePanel('runes')}>🔮 Руны</button>
+          <button onClick={() => commands.toggleMount()}>🐎 Сесть / слезть с маунта</button>
         </div>
       )}
     </div>
