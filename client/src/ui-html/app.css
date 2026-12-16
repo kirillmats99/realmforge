@@ -521,3 +521,28 @@ body {
     padding-right: 3px;
   }
 }
+
+
+/* Mobile panel layout: one centered, scrollable window at a time. */
+@media (max-width: 760px), (pointer: coarse) {
+  #ui-root .rf-panel-shell {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: max-content;
+    max-width: calc(100vw - 20px) !important;
+    max-height: min(76dvh, 680px) !important;
+    overflow: hidden;
+    z-index: 60;
+    box-sizing: border-box;
+  }
+
+  #ui-root .rf-panel-shell > .flex-1 {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
