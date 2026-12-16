@@ -1,5 +1,8 @@
 // Game constants
-export const SERVER_URL = 'ws://localhost:8080/ws';
+// Use the current origin so remote HTTPS deployments connect through their
+// same-origin WebSocket proxy instead of the visitor's local machine.
+const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+export const SERVER_URL = `${wsProtocol}//${window.location.host}/ws`;
 export const TICK_RATE = 20; // Server ticks per second
 export const TICK_MS = 1000 / TICK_RATE;
 
