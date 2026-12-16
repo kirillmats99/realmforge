@@ -32,14 +32,14 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -96,6 +96,22 @@ wss.on('connection', ws => {
         room.messages.push({system:true,text:player.name+' осмотрел(а): '+clue.title});
       }
       broadcast(room);
+    } else if (msg.type==='scene-detail' && typeof msg.id==='string' && typeof msg.detailId==='string') {
+      const detailMap={
+        clock:{gear:{title:'Микрослед: заводная головка',text:'На ребре головки осталась свежая царапина. Она могла появиться, когда часы намеренно останавливали, но похожие следы бывают и от обычного завода.',kind:'ambiguous'},dust:{title:'Микрослед: пыль под часами',text:'Под задней ножкой пыль не нарушена. Часы могли не снимать целиком — возможно, стрелки переводили прямо на полке.',kind:'evidence'}},
+        glass:{rim:{title:'Микрослед: край бокала',text:'На кромке виден тонкий след губной помады. Это не доказывает, кто пил из бокала: бокал могли передать другому человеку.',kind:'evidence'},cloth:{title:'Микрослед: волокно ткани',text:'На ножке зацепилась синяя нить. В доме есть несколько синих предметов одежды и обивки — без сравнения это слабая зацепка.',kind:'ambiguous'}},
+        papers:{seal:{title:'Микрослед: водяной знак',text:'Водяной знак совпадает с бумагой из кабинета Виктора. Лист действительно из особняка, а не принесён извне.',kind:'evidence'},tear:{title:'Микрослед: рваный край',text:'Край разрыва совпадает с фрагментом в корзине. Документы уничтожали в спешке, но часть листа намеренно оставили целой.',kind:'evidence'}},
+        door:{polish:{title:'Микрослед: полоса полироли',text:'Полироль нанесена поверх старого слоя пыли. Ручку недавно протирали, однако это мог сделать и персонал после обнаружения тела.',kind:'ambiguous'},scratch:{title:'Микрослед: царапина замка',text:'На внутренней стороне планки есть тонкая царапина. Она не похожа на след грубого взлома и сама по себе не подтверждает проникновение.',kind:'evidence'}},
+        rug:{thread:{title:'Микрослед: нитка на ворсе',text:'В ворсе застряла бежевая нить. Цвет совпадает с обивкой кресла в кабинете — возможно, кресло просто двигали.',kind:'decoy'},dust:{title:'Микрослед: пыль у ножки',text:'Пыльный контур показывает, что кресло стояло здесь долго. Примятый ворс не обязательно связан с происшествием.',kind:'evidence'}},
+        window:{water:{title:'Микрослед: капли на стекле',text:'Капли находятся с внутренней стороны. След ладони мог оставить человек, проверявший окно из комнаты.',kind:'ambiguous'},latch:{title:'Микрослед: защёлка',text:'На защёлке нет свежих царапин. Окно, вероятно, не открывали силой.',kind:'evidence'}},
+        cigarette:{ash:{title:'Микрослед: структура пепла',text:'Пепел сухой и рассыпчатый. Он мог попасть на ковёр задолго до вечера преступления.',kind:'decoy'},paper:{title:'Микрослед: бумажная крошка',text:'В пепле есть крошечный фрагмент бумаги. Он слишком мал для определения текста или владельца.',kind:'ambiguous'}},
+        draft:{grille:{title:'Микрослед: вентиляционная решётка',text:'На винтах одинаковый слой пыли — решётку давно не снимали. Тайного прохода здесь нет.',kind:'evidence'},scratch:{title:'Микрослед: царапины панели',text:'Царапины старые и покрыты лаком. Они не подтверждают, что панель открывали в ночь убийства.',kind:'decoy'}}
+      };
+      const clue=(room.sceneFindings||[]).find(x=>x.id===msg.id);
+      const detail=detailMap[msg.id]&&detailMap[msg.id][msg.detailId];
+      if (!clue || !detail) return;
+      if (!room.sceneDetails.some(x=>x.id===msg.id&&x.detailId===msg.detailId)) room.sceneDetails.push({id:msg.id,detailId:msg.detailId,...detail,by:player.name,at:Date.now()});
+      broadcast(room);
     } else if (msg.type==='board-move' && boardEvidence.has(msg.id) && msg.position && Number.isFinite(msg.position.x) && Number.isFinite(msg.position.y)) {
       room.boardPositions[msg.id]={x:Math.max(0,Math.min(780,Math.round(msg.position.x))),y:Math.max(0,Math.min(570,Math.round(msg.position.y)))}; broadcast(room);
     } else if (msg.type==='board-link' && boardEvidence.has(msg.from) && boardEvidence.has(msg.to) && msg.from!==msg.to && room.unlocked.includes(msg.from) && room.unlocked.includes(msg.to)) {
@@ -139,7 +155,7 @@ wss.on('connection', ws => {
     } else if (msg.type==='call-end') {
       if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }
     } else if (msg.type==='reset') {
-      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; broadcast(room);
+      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; room.sceneDetails=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
