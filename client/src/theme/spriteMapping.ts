@@ -70,13 +70,15 @@ export const DUNGEON_PROPS: Record<string, { sheet: string; frame: number }> = {
 // Terrain/vegetation props for world decoration
 export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
   // Trees
-  tree_green_1:    { sheet: SHEET_TOWN, frame: 6 },   // big green tree
-  tree_green_2:    { sheet: SHEET_TOWN, frame: 7 },   // small round green tree
-  tree_green_3:    { sheet: SHEET_TOWN, frame: 16 },  // round broccoli tree
-  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 9 },   // orange autumn tree
-  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 11 },  // tall autumn tree
-  tree_fruit:      { sheet: SHEET_TOWN, frame: 17 },  // green tree with red fruit
-  tree_pine:       { sheet: SHEET_TOWN, frame: 10 },  // dark pine tree (snow/forest)
+  // Verified against the individual Kenney Tiny Town tiles.
+  // The previous frame IDs pointed at neighboring fragments/ground tiles.
+  tree_green_1:    { sheet: SHEET_TOWN, frame: 3 },   // complete green tree
+  tree_green_2:    { sheet: SHEET_TOWN, frame: 15 },  // complete round green tree
+  tree_green_3:    { sheet: SHEET_TOWN, frame: 3 },   // safe complete-tree fallback
+  tree_autumn_1:   { sheet: SHEET_TOWN, frame: 2 },   // complete orange tree
+  tree_autumn_2:   { sheet: SHEET_TOWN, frame: 2 },   // safe complete-tree fallback
+  tree_fruit:      { sheet: SHEET_TOWN, frame: 15 },  // safe complete-tree fallback
+  tree_pine:       { sheet: SHEET_TOWN, frame: 3 },   // safe complete-tree fallback
   // Bushes
   bush_1:          { sheet: SHEET_TOWN, frame: 8 },   // green bush/shrub
   bush_2:          { sheet: SHEET_TOWN, frame: 19 },  // cross-shaped bush
