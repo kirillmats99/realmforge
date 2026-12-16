@@ -611,8 +611,16 @@ export const hasStatPoints: ReadonlySignal<boolean> = computed(() => {
 // ─── Panel Toggle ────────────────────────────────────────────
 export function togglePanel(panel: PanelId): void {
   const next = new Set(openPanels.value);
-  if (next.has(panel)) next.delete(panel);
-  else next.add(panel);
+  if (next.has(panel)) {
+    next.delete(panel);
+  } else {
+    // On phones, keep only one panel open so windows cannot stack on top
+    // of each other and obscure the game controls.
+    const isMobile = typeof window !== 'undefined'
+      && window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+    if (isMobile) next.clear();
+    next.add(panel);
+  }
   openPanels.value = next;
 }
 
