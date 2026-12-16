@@ -113,6 +113,22 @@ export const TOWN_BUILDINGS: Record<string, { sheet: string; frame: number }> = 
   shop:         { sheet: SHEET_TOWN, frame: 38 },
 };
 
+/**
+ * Place a small number of building sprites inside town tiles.
+ * The coordinate hash keeps placement stable across chunk reloads.
+ */
+export function pickTownBuildingForTile(
+  tileType: number,
+  gridX: number,
+  gridY: number,
+): { sheet: string; frame: number } | null {
+  if (tileType !== 7 || propHash(gridX, gridY, 901) >= 0.012) return null;
+
+  const buildingKeys = Object.keys(TOWN_BUILDINGS);
+  const index = Math.floor(propHash(gridX, gridY, 902) * buildingKeys.length);
+  return TOWN_BUILDINGS[buildingKeys[index]] ?? null;
+}
+
 // === Prop placement config per terrain type ===
 export interface PropConfig {
   props: string[];      // keys into WORLD_PROPS
