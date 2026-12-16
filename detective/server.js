@@ -7,6 +7,14 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 10000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
+const shopCatalog = [
+ {id:'case_001',category:'ПЕРВОЕ РАССЛЕДОВАНИЕ',title:'Последний свидетель',description:'Особняк, пять подозреваемых и тайна за запертой дверью. Стартовое дело уже доступно всем игрокам.',price:0,symbol:'⌕',status:'Открыто'},
+ {id:'case_002',category:'НОВОЕ РАССЛЕДОВАНИЕ',title:'Эхо на станции',description:'Ночная платформа, исчезнувший пассажир и запись с камеры, которой не должно существовать.',price:199,symbol:'🚉',status:'Скоро'},
+ {id:'case_003',category:'НОВОЕ РАССЛЕДОВАНИЕ',title:'Чёрный архив',description:'Закрытый отдел городского архива. Три пропавших дела и сотрудник, который отрицает своё существование.',price:249,symbol:'▤',status:'Скоро'},
+ {id:'case_004',category:'ОСОБОЕ ДЕЛО',title:'Последний рейс',description:'Расследование в ночном поезде: ограниченное время, несколько вагонов и противоречивые показания.',price:249,symbol:'♜',status:'Скоро'},
+ {id:'cosmetic_noir',category:'ОФОРМЛЕНИЕ',title:'Набор «Нуар»',description:'Тёмная тема доски улик, особые звуки интерфейса и оформление профиля детектива.',price:99,symbol:'✦',status:'Скоро'},
+ {id:'club_month',category:'ПОДПИСКА',title:'Клуб детективов',description:'Будущие ежемесячные бонусы, тематические задания и ранний доступ к новым расследованиям.',price:399,symbol:'♛',status:'Скоро'}
+];
 const tokenHits = new Map();
 const boardEvidence = new Set(['scene','glass','note','clocks','papers','timeline']);
 const detailInterviewRules = {
@@ -70,6 +78,7 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size})); }
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
+  if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:false,items:shopCatalog})); }
   const file = path.normalize(path.join(ROOT, pathname));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(file, (err, data) => {
