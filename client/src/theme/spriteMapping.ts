@@ -1,6 +1,7 @@
 /**
  * Sprite mapping for Kenney Tiny Dungeon + Tiny Town asset packs.
- * Both spritesheets are 192×176 = 12 columns × 11 rows of 16×16 tiles (no spacing).
+ * Tiny Dungeon is 192×176 (12×11); Tiny Town is 192×192 (12×12).
+ * Both use 16×16 frames with no spacing.
  *
  * Kenney.nl — CC0 Licensed (public domain, free for any use).
  */
