@@ -488,7 +488,7 @@ function join(ws,room,name,telegramId=null) {
 
 }
 (async () => {
-  try { await initializeDatabase(); console.log('PostgreSQL ready.'); }
+  try { const ready=await initializeDatabase(); if(ready) console.log('PostgreSQL ready.'); else console.warn('DATABASE_URL is missing; payment features remain disabled.'); }
   catch (error) { databaseReady=false; console.error('PostgreSQL initialization failed:', error.message); }
   server.listen(PORT,'0.0.0.0',()=>{
     console.log('Last Witness listening on '+PORT);
