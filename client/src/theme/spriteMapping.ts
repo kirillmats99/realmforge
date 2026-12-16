@@ -82,7 +82,7 @@ export const WORLD_PROPS: Record<string, { sheet: string; frame: number }> = {
   tree_autumn_1:   { sheet: SHEET_TOWN, frame: 2 },
   tree_autumn_2:   { sheet: SHEET_TOWN, frame: 2 },
   tree_fruit:      { sheet: SHEET_TOWN, frame: 4 },
-  tree_pine:       { sheet: SHEET_TOWN, frame: 3 }
+  tree_pine:       { sheet: SHEET_TOWN, frame: 3 },
   // Bushes
   bush_1:          { sheet: SHEET_TOWN, frame: 8 },   // green bush/shrub
   bush_2:          { sheet: SHEET_TOWN, frame: 19 },  // cross-shaped bush
