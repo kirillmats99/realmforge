@@ -32,14 +32,14 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -72,6 +72,29 @@ wss.on('connection', ws => {
       if (!room.unlocked.includes(msg.id)) room.unlocked.push(msg.id);
       if (boardEvidence.has(msg.id) && !room.boardPositions[msg.id]) { const n=Object.keys(room.boardPositions).length; room.boardPositions[msg.id]={x:55+(n%3)*315,y:55+Math.floor(n/3)*205}; }
       room.messages.push({system:true,text:player.name+' открыл(а) новый материал расследования.'});
+      broadcast(room);
+    } else if (msg.type==='scene-inspect' && typeof msg.id==='string') {
+      const sceneClues={
+        clock:{title:'Часы на каминной полке',text:'Заводная головка ослаблена, но на пыли вокруг корпуса виден чистый полукруг. Возможно, часы недавно снимали и возвращали на место.',kind:'evidence',unlock:'clocks'},
+        glass:{title:'Бокал у края стола',text:'На стекле заметен след от ткани. Сам бокал не доказывает отравление: в напитке нет очевидных примесей. След может быть обычной попыткой стереть отпечатки.',kind:'evidence',unlock:'glass'},
+        papers:{title:'Корзина с документами',text:'Под разорванными листами лежит целый лист с тем же водяным знаком. Кто-то мог торопиться уничтожить бумаги, но не всё попало в корзину.',kind:'evidence',unlock:'papers'},
+        rug:{title:'Край ковра',text:'Ворс примят у ножки кресла. Это может быть след борьбы… или обычное место, где кресло стояло годами. Пока нет способа датировать след.',kind:'ambiguous'},
+        window:{title:'Окно кабинета',text:'На внутренней стороне стекла есть влажный след ладони. При этом рама заперта изнутри. Возможно, кто-то проверял защёлку после дождя.',kind:'ambiguous'},
+        door:{title:'Дверная ручка',text:'На металле заметна свежая полоса полироли. Это выглядит как попытка убрать отпечатки, но такую же полосу мог оставить персонал во время уборки.',kind:'evidence',unlock:'scene'},
+        cigarette:{title:'Пепел у камина',text:'На ковре лежит тонкая полоска серого пепла. В доме курят как минимум двое. Пепел не позволяет установить, кто именно был в комнате.',kind:'decoy'},
+        draft:{title:'Сквозняк у книжного шкафа',text:'За шкафом обнаружена щель в панели. Она похожа на тайный проход, но за ней только вентиляционный канал, который выходит в соседний коридор.',kind:'decoy'}
+      };
+      const clue=sceneClues[msg.id];
+      if (!clue) return;
+      if (!room.sceneFindings.some(x=>x.id===msg.id)) {
+        const finding={id:msg.id,title:clue.title,text:clue.text,kind:clue.kind,by:player.name,at:Date.now()};
+        room.sceneFindings.push(finding);
+        if (clue.unlock && !room.unlocked.includes(clue.unlock)) {
+          room.unlocked.push(clue.unlock);
+          if (boardEvidence.has(clue.unlock) && !room.boardPositions[clue.unlock]) { const n=Object.keys(room.boardPositions).length; room.boardPositions[clue.unlock]={x:55+(n%3)*315,y:55+Math.floor(n/3)*205}; }
+        }
+        room.messages.push({system:true,text:player.name+' осмотрел(а): '+clue.title});
+      }
       broadcast(room);
     } else if (msg.type==='board-move' && boardEvidence.has(msg.id) && msg.position && Number.isFinite(msg.position.x) && Number.isFinite(msg.position.y)) {
       room.boardPositions[msg.id]={x:Math.max(0,Math.min(780,Math.round(msg.position.x))),y:Math.max(0,Math.min(570,Math.round(msg.position.y)))}; broadcast(room);
@@ -116,7 +139,7 @@ wss.on('connection', ws => {
     } else if (msg.type==='call-end') {
       if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }
     } else if (msg.type==='reset') {
-      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; broadcast(room);
+      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
