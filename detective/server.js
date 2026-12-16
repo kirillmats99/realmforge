@@ -77,7 +77,7 @@ async function configureTelegramWebhook() {
       console.warn('Telegram webhook is already configured to another URL; leaving it unchanged.');
       return;
     }
-    if (!current) await telegramApi('setWebhook', {
+    if (!current || current === url) await telegramApi('setWebhook', {
       url, secret_token: webhookSecret(), allowed_updates: ['message', 'pre_checkout_query']
     });
     console.log('Telegram payment webhook configured.');
@@ -260,6 +260,17 @@ const server = http.createServer(async (req, res) => {
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
   if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:!!(databaseReady && process.env.TELEGRAM_BOT_TOKEN && shopCatalog.some(x=>x.purchasable===true && x.status!=='Скоро')),purchasePolicy:{payer:'room_creator',partnerPrice:0,scope:'one_room_one_case',description:'Одну покупку совершает создатель комнаты; второй участник этой комнаты получает доступ бесплатно.'},items:shopCatalog})); }
+  if (pathname === '/api/payment-status' && req.method === 'GET') {
+    if (!databaseReady) { res.writeHead(503, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'База данных недоступна.'})); }
+    const initData = String(req.headers['x-telegram-init-data'] || '');
+    const verified = validateTelegramInitData(initData);
+    if (!verified) { res.writeHead(401, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Не удалось подтвердить Telegram-профиль.'})); }
+    const orderId = new URL(req.url, 'http://localhost').searchParams.get('orderId') || '';
+    const result = await pool.query('SELECT status,item_id FROM lw_payment_orders WHERE id=$1 AND telegram_user_id=$2', [orderId,String(verified.user.id)]);
+    if (!result.rowCount) { res.writeHead(404, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Заказ не найден.'})); }
+    res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'});
+    return res.end(JSON.stringify({status:result.rows[0].status,itemId:result.rows[0].item_id}));
+  }
   const file = path.normalize(path.join(ROOT, pathname));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(file, (err, data) => {
