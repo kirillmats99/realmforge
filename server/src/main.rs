@@ -22,6 +22,7 @@ use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
 use tracing::{info, warn};
 use uuid::Uuid;
+use tower_http::services::{ServeDir, ServeFile};
 
 use crate::enemy::{generate_enemy, update_enemy_ai, compute_pack_aggro};
 use crate::protocol::*;
@@ -227,13 +228,22 @@ async fn main() {
                 .allow_methods(tower_http::cors::Any)
                 .allow_headers(tower_http::cors::Any),
         )
-        .with_state(state);
+        .with_state(state)
+        .fallback_service(
+            ServeDir::new("client/dist")
+                .append_index_html_on_directories(true)
+                .fallback(ServeFile::new("client/dist/index.html")),
+        );
 
-    let addr = "0.0.0.0:8080";
+    let port = std::env::var("PORT")
+        .ok()
+        .and_then(|value| value.parse::<u16>().ok())
+        .unwrap_or(8080);
+    let addr = format!("0.0.0.0:{}", port);
     info!("🏰 RealmForge server starting on {}", addr);
     info!("   WebSocket endpoint: ws://{}/ws", addr);
 
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
 }
 
