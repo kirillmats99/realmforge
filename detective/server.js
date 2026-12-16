@@ -32,14 +32,14 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name})), unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name})), unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const room={code,players:new Map(),unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -57,9 +57,23 @@ wss.on('connection', ws => {
       broadcast(room);
     } else if (msg.type==='board-move' && boardEvidence.has(msg.id) && msg.position && Number.isFinite(msg.position.x) && Number.isFinite(msg.position.y)) {
       room.boardPositions[msg.id]={x:Math.max(0,Math.min(780,Math.round(msg.position.x))),y:Math.max(0,Math.min(570,Math.round(msg.position.y)))}; broadcast(room);
-    } else if (msg.type==='board-link' && boardEvidence.has(msg.from) && boardEvidence.has(msg.to) && msg.from!==msg.to) {
+    } else if (msg.type==='board-link' && boardEvidence.has(msg.from) && boardEvidence.has(msg.to) && msg.from!==msg.to && room.unlocked.includes(msg.from) && room.unlocked.includes(msg.to)) {
       const exists=room.boardLinks.some(link=>(link.from===msg.from&&link.to===msg.to)||(link.from===msg.to&&link.to===msg.from));
-      if (!exists && room.boardLinks.length<40) room.boardLinks.push({from:msg.from,to:msg.to}); broadcast(room);
+      if (!exists && room.boardLinks.length<40) {
+        room.boardLinks.push({from:msg.from,to:msg.to});
+        const pair=[msg.from,msg.to].sort().join(':');
+        const rules={
+          'clocks:timeline':{id:'time-trap',title:'Временная ловушка',text:'Остановившиеся часы нельзя считать точным временем смерти. Показания нужно проверять по независимым событиям вечера.'},
+          'note:papers':{id:'hidden-motive',title:'Секрет старых документов',text:'Записка и разорванные бумаги связаны одной тайной: Виктор собирался раскрыть незаконную передачу прав и кому-то это было опасно.'},
+          'glass:scene':{id:'second-guest',title:'В кабинете ждали гостя',text:'Второй бокал и обстановка кабинета указывают, что Виктор ожидал посетителя. Нужно выяснить, кто мог прийти незамеченным.'}
+        };
+        const finding=rules[pair];
+        if(finding && !room.discoveries.some(d=>d.id===finding.id)){
+          room.discoveries.push(finding);
+          room.messages.push({system:true,text:'Открыта новая дедукция: '+finding.title});
+        }
+      }
+      broadcast(room);
     } else if (msg.type==='board-unlink' && boardEvidence.has(msg.from) && boardEvidence.has(msg.to)) {
       room.boardLinks=room.boardLinks.filter(link=>!((link.from===msg.from&&link.to===msg.to)||(link.from===msg.to&&link.to===msg.from))); broadcast(room);
     } else if (msg.type==='note' && typeof msg.text==='string') {
@@ -75,7 +89,7 @@ wss.on('connection', ws => {
     } else if (msg.type==='call-end') {
       if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }
     } else if (msg.type==='reset') {
-      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; broadcast(room);
+      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
