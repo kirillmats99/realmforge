@@ -12,39 +12,6 @@ const boardEvidence = new Set(['scene','glass','note','clocks','papers','timelin
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml' };
 
 const server = http.createServer(async (req, res) => {
-  if (req.url === '/api/voice-token' && req.method === 'POST') {
-    res.setHeader('Cache-Control','no-store');
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
-    const now = Date.now();
-    const hits = (tokenHits.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
-    if (hits.length >= 8) { res.writeHead(429, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Слишком много попыток. Попробуйте позже.'})); }
-    hits.push(now); tokenHits.set(ip,hits);
-    if (!process.env.OPENAI_API_KEY) { res.writeHead(503, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Голосовой ИИ ещё не подключён. Нужен OPENAI_API_KEY в Render.'})); }
-    let body='';
-    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
-    req.on('end', async () => {
-      try {
-        const input=JSON.parse(body || '{}');
-        const room=rooms.get(String(input.code || '').trim());
-        if (!room || room.players.size < 1) { res.writeHead(403, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Комната не найдена или в ней нет игроков.'})); }
-        const instructions = [
-          'Ты — Александр Воронов, мужчина около 40 лет, важный свидетель по делу об убийстве Виктора Серебрякова в загородном особняке.',
-          'Ты звонишь двум детективам неожиданно. Говори только по-русски, естественно, сдержанно и напряжённо, как живой человек в детективном триллере.',
-          'Ты знаешь только следующее: Виктор собирался раскрыть старую тайну, в доме были Елена, Михаил, Вера, доктор Орлов и водитель Антон; смерть произошла вечером 14 ноября. Не выдумывай факты, которых нет в этих сведениях, и не объявляй никого убийцей без доказательств.',
-          'У тебя есть личная причина бояться огласки, но раскрывай сведения постепенно. Отвечай на вопросы, можешь уклоняться, нервничать и задавать встречные вопросы. Не говори, что ты ИИ или языковая модель. Не произноси длинные монологи; поддерживай разговор.'
-        ].join(' ');
-        const response=await fetch('https://api.openai.com/v1/realtime/client_secrets',{
-          method:'POST',
-          headers:{'Authorization':'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
-          body:JSON.stringify({expires_after:{anchor:'created_at',seconds:600},session:{type:'realtime',model:'gpt-realtime-2.1',instructions,audio:{output:{voice:'marin'},input:{transcription:{model:'gpt-4o-mini-transcribe'},turn_detection:{type:'server_vad'}}}}})
-        });
-        const data=await response.json();
-        if (!response.ok) { console.error('Realtime token error',response.status,data); res.writeHead(502, {'content-type':'application/json'}); return res.end(JSON.stringify({error:'Не удалось подключить голосовой сервис. Проверьте API-ключ и доступ к Realtime API.'})); }
-        res.writeHead(200, {'content-type':'application/json'}); res.end(JSON.stringify({value:data.value,expires_at:data.expires_at}));
-      } catch (e) { console.error('Voice token error',e); if (!res.headersSent) { res.writeHead(400, {'content-type':'application/json'}); res.end(JSON.stringify({error:'Не удалось подготовить звонок.'})); } }
-    });
-    return;
-  }
   if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size})); }
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
