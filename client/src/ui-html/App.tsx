@@ -4,7 +4,6 @@ import { isAuthenticated, isDead, showStatAllocation, showTutorial, openPanels, 
 import { initAudio, setMasterVolume, setSfxVolume, setMusicVolume } from '../systems/AudioSystem';
 import { getSettings } from './panels/SettingsPanel';
 import { TelegramLoginScreen } from './screens/LoginScreen';
-import { LoadingScreen } from './screens/LoadingScreen';
 import { DeathOverlay } from './overlays/DeathOverlay';
 import { WeatherOverlay } from './overlays/WeatherOverlay';
 import { TutorialOverlay } from './overlays/TutorialOverlay';
