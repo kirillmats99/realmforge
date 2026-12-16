@@ -184,18 +184,23 @@ export function pickPropForTile(
   const roll = propHash(gridX, gridY, 42);
 
   if (tileType === 5) {
-    // Forest props grow in compact groves instead of being sprinkled evenly
-    // across every forest tile. Stable world-coordinate anchors keep chunks aligned.
-    const groveX = Math.floor(gridX / 4);
-    const groveY = Math.floor(gridY / 4);
-    const anchorX = groveX * 4 + 1 + Math.floor(propHash(groveX, groveY, 301) * 2);
-    const anchorY = groveY * 4 + 1 + Math.floor(propHash(groveX, groveY, 302) * 2);
+    // Keep forest trees in stable, compact groves. Avoid mixing bushes, logs
+    // and tree fragments into the same random selection: the forest should
+    // read as groups of trees, not unrelated props scattered over the ground.
+    const groveX = Math.floor(gridX / 6);
+    const groveY = Math.floor(gridY / 6);
+    const anchorX = groveX * 6 + 2 + Math.floor(propHash(groveX, groveY, 301) * 2);
+    const anchorY = groveY * 6 + 2 + Math.floor(propHash(groveX, groveY, 302) * 2);
     const dx = gridX - anchorX;
     const dy = gridY - anchorY;
-    if (dx * dx + dy * dy > 4 || roll > config.density) return null;
-  } else if (roll > config.density) {
-    return null;
+    if (dx * dx + dy * dy > 6 || roll > config.density) return null;
+
+    const forestTrees = ['tree_green_1', 'tree_green_2', 'tree_green_3', 'tree_pine', 'tree_fruit', 'tree_autumn_1', 'tree_autumn_2'];
+    const treeIndex = Math.floor(propHash(gridX, gridY, 137) * forestTrees.length);
+    return WORLD_PROPS[forestTrees[treeIndex]] ?? null;
   }
+
+  if (roll > config.density) return null;
 
   const propIndex = Math.floor(propHash(gridX, gridY, 137) * config.props.length);
   const propKey = config.props[propIndex];
