@@ -14,6 +14,24 @@ const detailInterviewRules = {
   'papers:seal+tear': {key:'papers', suspect:2, title:'Проверка архивной бумаги', question:'Водяной знак подтверждает происхождение листа, а разрыв совпадает с фрагментом из корзины. Кто имел доступ к этому комплекту документов?', answer:'Доступ был у меня и у Виктора. Но комплект выдавался по журналу. Я не стала бы уничтожать оригинал: если бы хотела скрыть документ, я бы не оставила целый лист прямо под обрывками.'},
   'glass:cloth+rim': {key:'glass', suspect:0, title:'След на бокале', question:'На бокале остался след помады, а на ножке — синее волокно. Вы узнаёте эти следы или сам бокал?', answer:'Я пользовалась похожими бокалами, но не могу утверждать, что именно этим. Синяя ткань могла быть от салфетки или одежды любого гостя. Не превращайте совпадение в доказательство.'}
 };
+const evidencePresentationRules = {
+  '0:glass': {tone:'Узнав улику, Елена заметно напрягается.',question:'Вы говорили, что не подходили к кабинету после девяти. Тогда почему на бокале след помады, похожий на ваш?',answer:'Похожий — не значит мой. В доме десятки бокалов, и я не единственная женщина. Я уже говорила: Виктор попросил меня не входить в кабинет. Не пытайтесь заставить меня признаться в том, чего вы не доказали.'},
+  '0:scene': {tone:'Елена выбирает слова осторожнее.',question:'В кабинете было два бокала. Вы утверждали, что Виктор собирался говорить с кем-то наедине. Кого он ждал?',answer:'Он не назвал имени. Но перед ужином сказал, что пришедший человек может разрушить семью. Я решила, что речь о делах и наследстве.'},
+  '1:clocks': {tone:'Михаил теряет уверенность.',question:'Вы ссылались на время. Но каминные часы могли быть намеренно остановлены. На чём теперь основано ваше алиби?',answer:'На часах в бильярдной. Я не проверял их точность. Хорошо, возможно, я ошибся со временем. Но это не означает, что я был в кабинете.'},
+  '1:timeline': {tone:'Михаил раздражённо перебирает детали вечера.',question:'Ваша версия времени не совпадает с независимой хронологией. Вы можете назвать событие, которое точно подтверждает ваши слова?',answer:'Нет. Я был один и не смотрел на телефон. Я назвал время приблизительно. Не делайте из плохой памяти признание.'},
+  '2:papers': {tone:'Вера перестаёт смотреть на папку.',question:'В документах упоминается передача прав и условие о сохранении в тайне. Почему вы сказали, что готовили обычные бумаги?',answer:'Потому что я не знала, что именно Виктор собирается вам показать. Я видела старые договоры, но не составляла их. Если вы нашли фрагменты, значит, он действительно решил поднять эту историю.'},
+  '2:note': {tone:'Вера читает фразу и замолкает.',question:'Записка говорит: «Ты не должен был этого делать». Вы знаете, о каком поступке Виктора идёт речь?',answer:'Виктор собирался пересмотреть старое соглашение. Несколько человек могли испугаться последствий. Я не стану называть имена без подтверждений.'},
+  '3:scene': {tone:'Доктор Орлов отвечает слишком быстро.',question:'Вы говорили, что ушли после короткого разговора. Осмотр показывает, что Виктор ожидал ещё одного посетителя. Вы знали о встрече?',answer:'Я знал, что он кого-то ждёт, но не знал кого. Он попросил меня не задерживаться. Я решил, что это семейный разговор.'},
+  '3:glass': {tone:'Орлов внимательно изучает фотографию бокала.',question:'Вы врач. Можете ли вы подтвердить, что бокал не содержит следов посторонних веществ?',answer:'Нет. По фотографии и первичному осмотру такие выводы делать нельзя. Нужна лабораторная экспертиза. Я не проводил её и не собираюсь подменять анализ догадкой.'},
+  '4:timeline': {tone:'Антон заметно волнуется.',question:'В хронологии есть промежуток, когда вы не можете подтвердить своё местонахождение. Почему вы не рассказали об этом сразу?',answer:'Я боялся, что меня обвинят. Я выходил к служебному входу проверить шум во дворе. Это было недолго. Я не хотел вмешиваться в семейную ссору.'}
+};
+const genericPresentationResponses = [
+  'Я вижу эту улику, но она ничего не доказывает лично против меня. Вы должны проверить, кто ещё имел к ней доступ.',
+  'Это может быть важно, но я не понимаю, какое отношение имеет ко мне. Вы пытаетесь связать отдельные события без полной картины.',
+  'Я уже объяснил свою роль в тот вечер. Сам факт существования этой вещи не означает, что я её видел или трогал.',
+  'Вы показываете мне материал, а не задаёте вопрос. Если у вас есть конкретные данные, сформулируйте, что именно хотите узнать.',
+  'Я не могу подтвердить происхождение этой улики. Не хочу гадать и случайно направить расследование по ложному следу.'
+];
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml' };
 
 const server = http.createServer(async (req, res) => {
@@ -37,14 +55,14 @@ const server = http.createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ server });
 function send(ws, data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
-function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, createdAt:room.createdAt}; }
+function snapshot(room) { return {type:'state', code:room.code, players:[...room.players.values()].map(p=>({id:p.id,name:p.name,ready:p.ready})), hostId:room.hostId, started:room.started, sceneIndex:room.sceneIndex, introComplete:room.introComplete, unlocked:room.unlocked, notes:room.notes, messages:room.messages.slice(-60), accusation:room.accusation, boardPositions:room.boardPositions, boardLinks:room.boardLinks, discoveries:room.discoveries, sceneFindings:room.sceneFindings, sceneDetails:room.sceneDetails, sceneInterviewUnlocks:room.sceneInterviewUnlocks, presentations:room.presentations, createdAt:room.createdAt}; }
 function broadcast(room) { const state=snapshot(room); for (const p of room.players.values()) send(p.ws,state); }
 wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
-      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
+      const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
       rooms.set(code,room); join(ws,room,msg.name); return;
     }
     if (msg.type === 'join') {
@@ -134,6 +152,17 @@ wss.on('connection', ws => {
         room.messages.push({system:true,text:player.name+' получил(а) новое показание: '+rule.title});
       }
       broadcast(room);
+    } else if (msg.type==='interview-present' && Number.isInteger(msg.suspect) && msg.suspect>=0 && msg.suspect<=4 && boardEvidence.has(msg.evidenceId) && room.unlocked.includes(msg.evidenceId)) {
+      const key=msg.suspect+':'+msg.evidenceId;
+      if (!room.presentations.some(x=>x.suspect===msg.suspect&&x.evidenceId===msg.evidenceId)) {
+        const rule=evidencePresentationRules[key];
+        const answer=rule?rule.answer:genericPresentationResponses[msg.suspect];
+        const title=({scene:'Осмотр кабинета',glass:'Бокал',note:'Записка',clocks:'Часы',papers:'Документы',timeline:'Хронология'})[msg.evidenceId];
+        const presentation={suspect:msg.suspect,evidenceId:msg.evidenceId,evidenceTitle:title,tone:rule?rule.tone:'Подозреваемый не видит прямой связи между уликой и собой.',question:rule?rule.question:'Что вы можете сказать об этом материале?',answer,by:player.name,at:Date.now()};
+        room.presentations.push(presentation);
+        room.messages.push({system:true,text:player.name+' предъявил(а) улику «'+title+'» подозреваемому.'});
+      }
+      broadcast(room);
     } else if (msg.type==='board-move' && boardEvidence.has(msg.id) && msg.position && Number.isFinite(msg.position.x) && Number.isFinite(msg.position.y)) {
       room.boardPositions[msg.id]={x:Math.max(0,Math.min(780,Math.round(msg.position.x))),y:Math.max(0,Math.min(570,Math.round(msg.position.y)))}; broadcast(room);
     } else if (msg.type==='board-link' && boardEvidence.has(msg.from) && boardEvidence.has(msg.to) && msg.from!==msg.to && room.unlocked.includes(msg.from) && room.unlocked.includes(msg.to)) {
@@ -177,7 +206,7 @@ wss.on('connection', ws => {
     } else if (msg.type==='call-end') {
       if (room.activeCall) { room.activeCall=null; for (const p of room.players.values()) send(p.ws,{type:'call-ended'}); }
     } else if (msg.type==='reset') {
-      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; room.sceneDetails=[]; room.sceneInterviewUnlocks=[]; broadcast(room);
+      room.unlocked=['briefing']; room.notes=''; room.messages=[]; room.accusation=null; room.boardPositions={}; room.boardLinks=[]; room.discoveries=[]; room.sceneFindings=[]; room.sceneDetails=[]; room.sceneInterviewUnlocks=[]; room.presentations=[]; broadcast(room);
     }
   });
   ws.on('close',()=>{ const room=ws.room; if(room){room.players.delete(ws.playerId); if(room.players.size===0) rooms.delete(room.code); else broadcast(room);} });
