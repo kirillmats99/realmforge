@@ -82,7 +82,16 @@
   $('lw-call-listen').addEventListener('click',()=>{if(recognitionActive)stopListening();startListening();});
   $('lw-call-send').addEventListener('click',()=>{const v=$('lw-call-input').value.trim();if(v){$('lw-call-input').value='';replyTo(v);}});
   $('lw-call-input').addEventListener('keydown',e=>{if(e.key==='Enter')$('lw-call-send').click();});
-  let observed=null;
-  const poll=setInterval(()=>{const ws=window.lastWitnessSocket;if(ws&&ws!==observed){observed=ws;ws.addEventListener('message',e=>{let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==='joined')launch.style.display='block';if(m.type==='call-incoming'){currentCall=m.call;$('lw-call-transcript').innerHTML='';$('lw-call-name').textContent=m.call.name;$('lw-call-pulse').style.animation='';show('Звонит вам…',true);}if(m.type==='call-accepted'){if(m.playerId===window.lastWitnessPlayerId){callActive=true;turn=0;lastReply='';show('Вы на линии с Александром Вороновым.');$('lw-call-listen').style.display='';$('lw-call-listen').textContent='🎙 Говорить';const intro='Алло… Это Александр Воронов. Простите за поздний звонок. Я знал Виктора Серебрякова. Мне нужно рассказать вам кое-что, пока не стало слишком поздно.';addLine('Александр',intro);speak(intro);}else{show('Вызов принят вторым детективом. Он разговаривает со свидетелем.');$('lw-call-answer').style.display='none';$('lw-call-decline').style.display='none';$('lw-call-compose').style.display='none';}}if(m.type==='call-ended'||m.type==='call-missed'){closeCall();$('lw-call-status').textContent=m.type==='call-missed'?'Пропущенный вызов':'Звонок завершён';}});}},300);
+  let observed=null,hasJoinedRoom=false;
+  function updateCallLauncher(){
+    const game=document.getElementById('game');
+    const prologue=document.getElementById('prologue');
+    const investigationVisible=!!game&&!game.classList.contains('hidden')&&(!prologue||prologue.classList.contains('hidden'));
+    launch.style.display=hasJoinedRoom&&investigationVisible?'block':'none';
+  }
+  const screenObserver=new MutationObserver(updateCallLauncher);
+  ['game','prologue','mainMenu','lobby','roomLobby'].forEach(id=>{const el=document.getElementById(id);if(el)screenObserver.observe(el,{attributes:true,attributeFilter:['class','style']});});
+  updateCallLauncher();
+  const poll=setInterval(()=>{const ws=window.lastWitnessSocket;if(ws&&ws!==observed){observed=ws;ws.addEventListener('message',e=>{let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==='joined'){hasJoinedRoom=true;updateCallLauncher();}if(m.type==='call-incoming'){currentCall=m.call;$('lw-call-transcript').innerHTML='';$('lw-call-name').textContent=m.call.name;$('lw-call-pulse').style.animation='';show('Звонит вам…',true);}if(m.type==='call-accepted'){if(m.playerId===window.lastWitnessPlayerId){callActive=true;turn=0;lastReply='';show('Вы на линии с Александром Вороновым.');$('lw-call-listen').style.display='';$('lw-call-listen').textContent='🎙 Говорить';const intro='Алло… Это Александр Воронов. Простите за поздний звонок. Я знал Виктора Серебрякова. Мне нужно рассказать вам кое-что, пока не стало слишком поздно.';addLine('Александр',intro);speak(intro);}else{show('Вызов принят вторым детективом. Он разговаривает со свидетелем.');$('lw-call-answer').style.display='none';$('lw-call-decline').style.display='none';$('lw-call-compose').style.display='none';}}if(m.type==='call-ended'||m.type==='call-missed'){closeCall();$('lw-call-status').textContent=m.type==='call-missed'?'Пропущенный вызов':'Звонок завершён';}});}},300);
   window.addEventListener('beforeunload',()=>{clearInterval(poll);closeCall();});
 })();
