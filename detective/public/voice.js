@@ -14,6 +14,7 @@
   const voiceProfiles={
     'Александр Воронов':{gender:'male',rate:.91,pitch:.78},
     'Елена':{gender:'female',rate:.96,pitch:1.12},
+    'Елена Серебрякова':{gender:'female',rate:.96,pitch:1.12},
     'Михаил Серебряков':{gender:'male',rate:.98,pitch:.86},
     'Вера':{gender:'female',rate:.9,pitch:1.04},
     'Доктор Орлов':{gender:'male',rate:.88,pitch:.72},
