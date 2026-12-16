@@ -342,3 +342,107 @@ body {
     transform-origin: bottom center;
   }
 }
+
+
+/* On-screen controls for touch devices */
+.rf-mobile-controls { display: none; }
+@media (max-width: 760px), (pointer: coarse) {
+  #ui-root .rf-mobile-controls {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+  #ui-root .rf-joystick {
+    position: absolute;
+    left: max(14px, var(--rf-safe-left));
+    bottom: max(18px, calc(var(--rf-safe-bottom) + 8px));
+    width: 132px;
+    height: 132px;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .rf-joystick-ring {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid rgba(180, 205, 235, .48);
+    background: radial-gradient(circle, rgba(42, 59, 82, .72), rgba(9, 15, 25, .78));
+    box-shadow: 0 5px 22px rgba(0,0,0,.4), inset 0 0 18px rgba(115,182,255,.12);
+  }
+  .rf-joystick-knob {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid rgba(210,230,255,.72);
+    background: linear-gradient(145deg, rgba(115,182,255,.9), rgba(43,83,130,.92));
+    box-shadow: 0 3px 12px rgba(0,0,0,.45);
+    pointer-events: none;
+  }
+  #ui-root .rf-mobile-actions {
+    position: absolute;
+    right: max(12px, var(--rf-safe-right));
+    bottom: max(22px, calc(var(--rf-safe-bottom) + 12px));
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    pointer-events: auto;
+  }
+  #ui-root .rf-mobile-action {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 14px;
+    border: 1px solid rgba(130,160,195,.65);
+    color: white;
+    background: rgba(17,27,42,.92);
+    box-shadow: 0 4px 14px rgba(0,0,0,.35);
+    font-size: 21px;
+    touch-action: manipulation;
+  }
+  #ui-root .rf-mobile-primary {
+    width: 54px;
+    height: 54px;
+    min-height: 54px;
+    border-color: rgba(240,195,91,.8);
+    background: rgba(68,51,22,.95);
+  }
+  #ui-root .rf-mobile-menu {
+    position: absolute;
+    right: max(12px, var(--rf-safe-right));
+    bottom: max(82px, calc(var(--rf-safe-bottom) + 76px));
+    display: grid;
+    grid-template-columns: repeat(2, minmax(118px, 1fr));
+    gap: 6px;
+    width: min(280px, calc(100vw - 24px));
+    max-height: min(55dvh, 360px);
+    overflow: auto;
+    padding: 9px;
+    border: 1px solid var(--color-rf-border);
+    border-radius: 14px;
+    background: rgba(13,20,31,.97);
+    box-shadow: 0 8px 26px rgba(0,0,0,.55);
+    pointer-events: auto;
+    overscroll-behavior: contain;
+  }
+  #ui-root .rf-mobile-menu button {
+    min-height: 42px;
+    padding: 7px 8px;
+    border: 1px solid rgba(82,106,137,.55);
+    border-radius: 9px;
+    background: rgba(35,48,68,.9);
+    color: #f4f7fb;
+    font-size: 11px;
+    text-align: left;
+  }
+  #ui-root .rf-skill-hotbar {
+    bottom: max(164px, calc(var(--rf-safe-bottom) + 154px)) !important;
+  }
+}
