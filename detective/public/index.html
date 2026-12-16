@@ -214,8 +214,31 @@ function renderDetectiveProfile(){const p=readDetectiveProfile(),created=Number(
 $('menuPlay').onclick=()=>showMenuScreen('lobby');$('menuProfile').onclick=()=>showMenuScreen('profileScreen');$('menuSettings').onclick=()=>showMenuScreen('settingsScreen');document.querySelectorAll('[data-menu-back]').forEach(b=>b.onclick=()=>showMenuScreen('mainMenu'));
 $('menuShop').onclick=()=>{showMenuScreen('shopScreen');loadShop()};
 let shopCatalog=[];
-async function loadShop(){const grid=$('shopGrid');if(!grid)return;grid.innerHTML='<div class="shop-note">Загружаем каталог…</div>';try{const r=await fetch('/api/shop');if(!r.ok)throw new Error('catalog');const data=await r.json();shopCatalog=data.items||[];renderShop()}catch{grid.innerHTML='<div class="shop-note">Не удалось загрузить каталог. Попробуйте открыть магазин ещё раз.</div>'}}
-function renderShop(){const grid=$('shopGrid');if(!grid)return;grid.innerHTML=shopCatalog.map(item=>'<article class="shop-card"><div class="shop-art">'+escapeHtml(item.symbol||'◇')+'</div><div class="tag">'+escapeHtml(item.category||'АРХИВ')+'</div><h3>'+escapeHtml(item.title)+'</h3><p>'+escapeHtml(item.description)+'</p><div class="shop-meta"><span>'+(item.price===0?'БЕСПЛАТНО':'<span class="shop-price">'+Number(item.price)+' ⭐</span>')+'</span><span>'+escapeHtml(item.status||'В каталоге')+'</span></div><button class="btn '+(item.price===0?'':'secondary')+' shop-action" data-shop-item="'+escapeHtml(item.id)+'">'+(item.price===0?'Начать бесплатно':'Условия покупки')+'</button></article>').join('');grid.querySelectorAll('[data-shop-item]').forEach(b=>b.onclick=()=>{const item=shopCatalog.find(x=>x.id===b.dataset.shopItem);if(item&&item.price===0){showMenuScreen('lobby');return}if(item)alert('«'+item.title+'» · '+Number(item.price)+' ⭐\\n\\nПокупку совершает создатель комнаты. После успешной оплаты он приглашает напарника бесплатно — второй игрок не платит за это же расследование.\\n\\nПлатежи пока не подключены: деньги не списываются.');});}
+let shopPaymentsEnabled=false;async function loadShop(){const grid=$('shopGrid');if(!grid)return;grid.innerHTML='<div class="shop-note">Загружаем каталог…</div>';try{const r=await fetch('/api/shop');if(!r.ok)throw new Error('catalog');const data=await r.json();shopCatalog=data.items||[];shopPaymentsEnabled=!!data.paymentsEnabled;renderShop()}catch{grid.innerHTML='<div class="shop-note">Не удалось загрузить каталог. Попробуйте открыть магазин ещё раз.</div>'}}
+async function purchaseShopItem(item,button){
+ const tg=window.Telegram&&window.Telegram.WebApp;
+ if(!tg||!tg.initData){alert('Покупки доступны только внутри Telegram Mini App.');return}
+ button.disabled=true;button.textContent='Создаём счёт…';
+ try{
+  const response=await fetch('/api/create-invoice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({itemId:item.id,initData:tg.initData})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось создать счёт');
+  tg.openInvoice(data.invoiceUrl,async status=>{
+   if(status!=='paid'){button.disabled=false;button.textContent='Купить за '+Number(item.price)+' ⭐';return}
+   button.textContent='Проверяем оплату…';
+   try{
+    let result=null;
+    for(let attempt=0;attempt<6;attempt++){
+     const check=await fetch('/api/payment-status?orderId='+encodeURIComponent(data.orderId),{headers:{'X-Telegram-Init-Data':tg.initData}});
+     result=await check.json();if(check.ok&&result.status==='paid')break;
+     await new Promise(resolve=>setTimeout(resolve,700));
+    }
+    if(result&&result.status==='paid'){alert('Оплата подтверждена. Покупка сохранена в вашем профиле.');loadShop();}
+    else{alert('Telegram сообщил об оплате, но сервер ещё подтверждает транзакцию. Подождите немного и откройте магазин снова.');button.disabled=false;button.textContent='Проверить покупку';}
+   }catch{alert('Не удалось проверить статус покупки. Не оплачивайте повторно — обновите магазин через несколько секунд.');button.disabled=false;button.textContent='Проверить покупку';}
+  });
+ }catch(error){alert(error.message);button.disabled=false;button.textContent='Повторить';}
+}
+function renderShop(){const grid=$('shopGrid');if(!grid)return;grid.innerHTML=shopCatalog.map(item=>'<article class="shop-card"><div class="shop-art">'+escapeHtml(item.symbol||'◇')+'</div><div class="tag">'+escapeHtml(item.category||'АРХИВ')+'</div><h3>'+escapeHtml(item.title)+'</h3><p>'+escapeHtml(item.description)+'</p><div class="shop-meta"><span>'+(item.price===0?'БЕСПЛАТНО':'<span class="shop-price">'+Number(item.price)+' ⭐</span>')+'</span><span>'+escapeHtml(item.status||'В каталоге')+'</span></div><button class="btn '+(item.price===0?'':'secondary')+' shop-action" data-shop-item="'+escapeHtml(item.id)+'">'+(item.price===0?'Начать бесплатно':(shopPaymentsEnabled&&item.purchasable===true?'Купить за '+Number(item.price)+' ⭐':'Скоро'))+'</button></article>').join('');grid.querySelectorAll('[data-shop-item]').forEach(b=>b.onclick=()=>{const item=shopCatalog.find(x=>x.id===b.dataset.shopItem);if(item&&item.price===0){showMenuScreen('lobby');return}if(item&&shopPaymentsEnabled&&item.purchasable===true)purchaseShopItem(item,b);});}
 
 $('openSoundSettings').onclick=()=>{const launch=$('lw-audio-launch');if(launch){if(launch.getAttribute('aria-expanded')!=='true')launch.click();}else{$('openSoundSettings').textContent='Звуковое меню появится после загрузки аудио';}};
 let pendingCareerAction='';function recordDetectiveAction(kind){pendingCareerAction=kind}
