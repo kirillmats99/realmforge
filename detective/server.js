@@ -81,7 +81,16 @@ wss.on('connection', ws => {
     } else if (msg.type==='chat' && typeof msg.text==='string' && msg.text.trim()) {
       room.messages.push({name:player.name,text:msg.text.trim().slice(0,500),at:Date.now()}); room.messages=room.messages.slice(-100); broadcast(room);
     } else if (msg.type==='accuse' && typeof msg.suspect==='string') {
-      room.accusation={suspect:msg.suspect,reason:String(msg.reason||'').slice(0,1500),by:player.name,at:Date.now()}; broadcast(room);
+      const enoughFindings=room.discoveries.length===3;
+      const finalStatement=room.unlocked.includes('interview-2-4');
+      const solved=enoughFindings && finalStatement && msg.suspect==='Вера';
+      const result=!enoughFindings||!finalStatement?'incomplete':(solved?'solved':'wrong');
+      const feedback=result==='solved'
+        ?'ДЕЛО РАСКРЫТО. Вера скрывала подделку архивных документов. Виктор собирался раскрыть её роль в незаконной передаче прав. Она пришла в кабинет под видом последнего рабочего визита, а остановившиеся часы должны были запутать время происшествия. Её выдали документы, ложное алиби и противоречия в показаниях.'
+        :result==='incomplete'
+          ?'У вас пока недостаточно доказательств. Найдите все три дедукции на доске и задайте Вере дополнительный вопрос о старых документах.'
+          :'ВЕРСИЯ НЕ ПОДТВЕРДИЛАСЬ. Один из подозреваемых может казаться виновным, но собранные доказательства указывают на другую цепочку событий. Пересмотрите связи и показания.';
+      room.accusation={suspect:msg.suspect,reason:String(msg.reason||'').slice(0,1500),by:player.name,at:Date.now(),result,feedback}; broadcast(room);
     } else if (msg.type==='call-start') {
       if (!room.activeCall && !room.callStarted) startCall(room);
     } else if (msg.type==='call-answer') {
