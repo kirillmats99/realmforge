@@ -42,6 +42,24 @@ function destroyChunkTiles(tiles: Phaser.GameObjects.Image[]): void {
   tiles.forEach((tile) => tile.destroy());
 }
 
+function getTownBuildingAt(tileType: number, gridX: number, gridY: number): string | null {
+  if (tileType !== 7) return null;
+
+  // One deterministic building anchor per 8x8 town-cell. This keeps placement
+  // stable across chunk reloads and prevents buildings from clustering.
+  const cellSize = 8;
+  const cellX = Math.floor(gridX / cellSize);
+  const cellY = Math.floor(gridY / cellSize);
+  const anchorX = cellX * cellSize + Math.floor(propHash(cellX, cellY, 908) * cellSize);
+  const anchorY = cellY * cellSize + Math.floor(propHash(cellX, cellY, 909) * cellSize);
+  if (gridX !== anchorX || gridY !== anchorY) return null;
+
+  const variant = propHash(cellX, cellY, 910);
+  if (variant < 0.25) return 'town_shop';
+  if (variant < 0.62) return 'town_house_large';
+  return 'town_house_small';
+}
+
 function buildChunkTiles(
   scene: Phaser.Scene,
   baseX: number,
@@ -93,6 +111,14 @@ function buildChunkTiles(
           prop.setDepth(screenPos.y - 5000);
           prop.setAlpha(0.92);
           renderedTiles.push(prop);
+        }
+
+        const buildingKey = getTownBuildingAt(tileType, wx, wy);
+        if (buildingKey) {
+          const building = scene.add.image(screenPos.x, screenPos.y + 3, buildingKey);
+          building.setOrigin(0.5, 1);
+          building.setDepth(screenPos.y + 2);
+          renderedTiles.push(building);
         }
       }
     }
