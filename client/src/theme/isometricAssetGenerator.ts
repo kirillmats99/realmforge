@@ -31,7 +31,6 @@ const XP_ORB_TEXTURES = [
 
 export function generateIsometricTextures(scene: Phaser.Scene): void {
   generateTerrainTextures(scene);
-  generateTownBuildingTextures(scene);
   generatePlayerTexture(scene);
   generateEnemyTexture(scene);
   generateGroundItemTextures(scene);
@@ -51,54 +50,6 @@ function generateTerrainTextures(scene: Phaser.Scene): void {
       drawTerrainTile(graphics, 'water', frame);
     });
   }
-}
-
-function generateTownBuildingTextures(scene: Phaser.Scene): void {
-  // Decorative town buildings are generated as pixel-art style isometric props.
-  // They are separate textures so chunk rendering can depth-sort them with entities.
-  createTexture(scene, 'town_house_small', 64, 76, (g) => {
-    g.fillStyle(0x17202b, 0.28);
-    g.fillEllipse(32, 70, 52, 10);
-    fillPolygon(g, [[8, 36], [32, 22], [56, 36], [32, 51]], 0x7d3f32);
-    fillPolygon(g, [[8, 36], [32, 51], [32, 69], [8, 54]], 0xc9a77a);
-    fillPolygon(g, [[32, 51], [56, 36], [56, 54], [32, 69]], 0x987653);
-    fillPolygon(g, [[5, 35], [32, 17], [59, 35], [32, 52]], 0x9b4436);
-    fillPolygon(g, [[5, 35], [32, 17], [32, 24], [10, 39]], 0xc96a4d);
-    fillPolygon(g, [[32, 17], [59, 35], [54, 39], [32, 26]], 0x71352f);
-    g.fillStyle(0x5d3928); g.fillRect(25, 53, 10, 16);
-    g.fillStyle(0xf4d58a); g.fillRect(12, 47, 7, 7); g.fillRect(43, 46, 7, 7);
-    g.fillStyle(0x59402e); g.fillRect(15, 47, 1, 7); g.fillRect(12, 50, 7, 1);
-    g.fillRect(46, 46, 1, 7); g.fillRect(43, 49, 7, 1);
-    g.fillStyle(0xead8b4); g.fillRect(28, 57, 2, 2);
-  });
-  createTexture(scene, 'town_house_large', 76, 88, (g) => {
-    g.fillStyle(0x17202b, 0.3); g.fillEllipse(38, 82, 62, 12);
-    fillPolygon(g, [[7, 39], [38, 21], [69, 39], [38, 58]], 0x6f3a34);
-    fillPolygon(g, [[7, 39], [38, 58], [38, 80], [7, 59]], 0xd1b58a);
-    fillPolygon(g, [[38, 58], [69, 39], [69, 60], [38, 80]], 0xa18460);
-    fillPolygon(g, [[3, 38], [38, 14], [73, 38], [38, 62]], 0x65404b);
-    fillPolygon(g, [[3, 38], [38, 14], [38, 24], [9, 44]], 0x9b5c55);
-    fillPolygon(g, [[38, 14], [73, 38], [66, 43], [38, 24]], 0x49313e);
-    g.fillStyle(0x593a2c); g.fillRect(31, 62, 13, 18);
-    g.fillStyle(0xeed18b); g.fillRect(13, 49, 9, 9); g.fillRect(53, 47, 9, 9);
-    g.fillStyle(0x58402f); g.fillRect(17, 49, 1, 9); g.fillRect(13, 53, 9, 1);
-    g.fillRect(57, 47, 1, 9); g.fillRect(53, 51, 9, 1);
-    g.fillStyle(0xead8b4); g.fillRect(37, 69, 2, 2);
-  });
-  createTexture(scene, 'town_shop', 72, 82, (g) => {
-    g.fillStyle(0x17202b, 0.28); g.fillEllipse(36, 76, 58, 11);
-    fillPolygon(g, [[8, 37], [36, 21], [64, 37], [36, 54]], 0x8c4a35);
-    fillPolygon(g, [[8, 37], [36, 54], [36, 73], [8, 55]], 0xd6bd8c);
-    fillPolygon(g, [[36, 54], [64, 37], [64, 56], [36, 73]], 0xa88d66);
-    fillPolygon(g, [[4, 36], [36, 14], [68, 36], [36, 58]], 0x426b78);
-    fillPolygon(g, [[4, 36], [36, 14], [36, 23], [10, 41]], 0x5d98a0);
-    fillPolygon(g, [[36, 14], [68, 36], [62, 41], [36, 23]], 0x31535f);
-    g.fillStyle(0x6b422d); g.fillRect(16, 48, 40, 12);
-    g.fillStyle(0xf1d28c); g.fillRect(18, 50, 36, 8);
-    g.fillStyle(0x8d4935); g.fillRect(24, 50, 5, 8); g.fillRect(43, 50, 5, 8);
-    g.fillStyle(0x6b422d); g.fillRect(31, 61, 10, 12);
-    g.fillStyle(0xf5dfaa); g.fillRect(34, 65, 2, 2);
-  });
 }
 
 function generatePlayerTexture(scene: Phaser.Scene): void {
