@@ -105,9 +105,7 @@ export interface MovePayload {
 }
 
 export interface AuthPayload {
-  username: string;
-  password: string;
-  isRegister: boolean;
+  initData: string;
 }
 
 export interface EntityUpdatePayload {
