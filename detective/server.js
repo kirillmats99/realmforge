@@ -78,7 +78,7 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size})); }
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
   if (pathname === '/') pathname = '/index.html';
-  if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:false,items:shopCatalog})); }
+  if (pathname === '/api/shop') { res.writeHead(200, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); return res.end(JSON.stringify({currency:'XTR',paymentsEnabled:false,purchasePolicy:{payer:'room_creator',partnerPrice:0,scope:'one_room_one_case',description:'Одну покупку совершает создатель комнаты; второй участник этой комнаты получает доступ бесплатно.'},items:shopCatalog})); }
   const file = path.normalize(path.join(ROOT, pathname));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(file, (err, data) => {
