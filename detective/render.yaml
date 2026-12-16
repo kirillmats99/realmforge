@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: last-witness
+    runtime: node
+    plan: free
+    rootDir: detective
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
