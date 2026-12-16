@@ -30,6 +30,8 @@ export class AuthService {
   private network: WebSocketClient;
   private authCallback: AuthCallback | null = null;
   private authHandler: ((msg: GameMessage) => void) | null = null;
+  private authRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private authTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(network?: WebSocketClient) {
     this.network = network ?? new WebSocketClient();
@@ -75,7 +77,18 @@ export class AuthService {
         this.network.connect();
       }
 
-      // Retry sending auth until connected
+      // Stop waiting after a bounded period instead of leaving the login
+      // screen stuck forever when the WebSocket server does not answer.
+      this.authTimeoutTimer = setTimeout(() => {
+        this.cleanup();
+        console.error('[Auth] Timed out waiting for authentication response');
+        resolve({
+          success: false,
+          error: 'Server did not respond. Please try again.',
+        });
+      }, 15000);
+
+      // Send auth once the WebSocket is ready.
       const tryAuth = () => {
         if (this.network.connected) {
           const payload: Record<string, unknown> = {
@@ -86,12 +99,13 @@ export class AuthService {
           if (credentials.isRegister && credentials.playerClass) {
             payload.class = credentials.playerClass;
           }
+          console.log('[Auth] Sending authentication request');
           this.network.send(MessageType.Auth, payload);
         } else {
-          setTimeout(tryAuth, 200);
+          this.authRetryTimer = setTimeout(tryAuth, 200);
         }
       };
-      setTimeout(tryAuth, 300);
+      this.authRetryTimer = setTimeout(tryAuth, 300);
     });
   }
 
@@ -103,6 +117,14 @@ export class AuthService {
     if (this.authHandler) {
       this.network.off(MessageType.AuthResult, this.authHandler);
       this.authHandler = null;
+    }
+    if (this.authRetryTimer) {
+      clearTimeout(this.authRetryTimer);
+      this.authRetryTimer = null;
+    }
+    if (this.authTimeoutTimer) {
+      clearTimeout(this.authTimeoutTimer);
+      this.authTimeoutTimer = null;
     }
   }
 
