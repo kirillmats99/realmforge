@@ -10,6 +10,7 @@ import { TutorialOverlay } from './overlays/TutorialOverlay';
 import { StatsBar } from './hud/StatsBar';
 import { BuffBar } from './hud/BuffBar';
 import { SkillHotbar } from './hud/SkillHotbar';
+import { MobileControls } from './hud/MobileControls';
 import { QuestTracker } from './hud/QuestTracker';
 import { EntityTooltip } from './hud/EntityTooltip';
 import { ContextMenu } from './hud/ContextMenu';
@@ -85,6 +86,7 @@ export function App() {
       <StatsBar />
       <BuffBar />
       <SkillHotbar />
+      <MobileControls />
       <QuestTracker />
       <PartyHUD />
       <CombatLogMini />
