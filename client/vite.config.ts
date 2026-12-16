@@ -23,6 +23,11 @@ export default defineConfig({
         target: 'ws://localhost:8080',
         ws: true,
       },
+      // Expose the backend health endpoint through the same Codespaces port.
+      '/health': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
     },
   },
   build: {
