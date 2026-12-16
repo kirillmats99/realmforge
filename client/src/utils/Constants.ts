@@ -1,5 +1,14 @@
 // Game constants
-export const SERVER_URL = 'ws://localhost:8080/ws';
+// Use an explicit server URL when deploying the client separately. Otherwise,
+// connect to the same origin so HTTPS deployments use WSS and Vite can proxy
+// /ws to the local Rust server during development.
+const configuredServerUrl = import.meta.env.VITE_SERVER_URL;
+
+export const SERVER_URL =
+  configuredServerUrl ||
+  (typeof window !== 'undefined'
+    ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`
+    : 'ws://localhost:8080/ws');
 export const TICK_RATE = 20; // Server ticks per second
 export const TICK_MS = 1000 / TICK_RATE;
 
