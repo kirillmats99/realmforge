@@ -34,6 +34,38 @@ const genericPresentationResponses = [
 ];
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml' };
 
+
+function validateTelegramInitData(initData) {
+  const botToken=process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken || typeof initData!=='string' || !initData || initData.length>8192) return null;
+  try {
+    const params=new URLSearchParams(initData);
+    const receivedHash=params.get('hash');
+    const authDate=Number(params.get('auth_date'));
+    if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash) || !Number.isFinite(authDate)) return null;
+    const now=Math.floor(Date.now()/1000);
+    if (authDate>now+60 || now-authDate>86400) return null;
+    const checkString=[...params.entries()].filter(([key])=>key!=='hash').sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>key+'='+value).join('\n');
+    const secret=crypto.createHmac('sha256','WebAppData').update(botToken).digest();
+    const expected=crypto.createHmac('sha256',secret).update(checkString).digest();
+    const actual=Buffer.from(receivedHash,'hex');
+    if (actual.length!==expected.length || !crypto.timingSafeEqual(actual,expected)) return null;
+    const user=JSON.parse(params.get('user')||'null');
+    if (!user || (typeof user.id!=='number' && typeof user.id!=='string')) return null;
+    return {user,startParam:params.get('start_param')||''};
+  } catch { return null; }
+}
+function resolvePlayerIdentity(msg) {
+  if (typeof msg.initData==='string' && msg.initData.length) {
+    const verified=validateTelegramInitData(msg.initData);
+    if (!verified) return null;
+    const user=verified.user;
+    const name=[user.first_name,user.last_name].filter(Boolean).join(' ').trim() || (user.username?'@'+user.username:'Детектив');
+    return {name:name.slice(0,24),telegramId:String(user.id)};
+  }
+  return {name:String(msg.name||'Следователь').trim().slice(0,24)||'Следователь',telegramId:null};
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size})); }
   let pathname = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -61,15 +93,20 @@ wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg=JSON.parse(raw.toString()); } catch { return; }
     if (msg.type === 'create') {
+      const identity=resolvePlayerIdentity(msg);
+      if (!identity) return send(ws,{type:'error',message:'Не удалось подтвердить Telegram. Откройте игру через @Detectivibot и попробуйте снова.'});
       let code; do { code=String(100000+Math.floor(Math.random()*900000)); } while (rooms.has(code));
       const room={code,players:new Map(),hostId:null,started:false,sceneIndex:0,introComplete:false,unlocked:['briefing'],notes:'',messages:[],accusation:null,boardPositions:{},boardLinks:[],discoveries:[],sceneFindings:[],sceneDetails:[],sceneInterviewUnlocks:[],presentations:[],createdAt:Date.now(),callTimer:null,callStarted:false,activeCall:null};
-      rooms.set(code,room); join(ws,room,msg.name); return;
+      rooms.set(code,room); join(ws,room,identity.name,identity.telegramId); return;
     }
     if (msg.type === 'join') {
+      const identity=resolvePlayerIdentity(msg);
+      if (!identity) return send(ws,{type:'error',message:'Не удалось подтвердить Telegram. Откройте игру через @Detectivibot и попробуйте снова.'});
       const room=rooms.get(String(msg.code||'').trim());
       if (!room) return send(ws,{type:'error',message:'Комната не найдена. Проверьте код.'});
       if (room.players.size>=2) return send(ws,{type:'error',message:'В комнате уже два игрока.'});
-      join(ws,room,msg.name); return;
+      if (identity.telegramId && [...room.players.values()].some(p=>p.telegramId===identity.telegramId)) return send(ws,{type:'error',message:'Этот Telegram-аккаунт уже подключён к комнате.'});
+      join(ws,room,identity.name,identity.telegramId); return;
     }
     const room=ws.room; if (!room) return;
     const player=room.players.get(ws.playerId); if (!player) return;
@@ -221,9 +258,9 @@ function startCall(room) {
   for (const p of room.players.values()) send(p.ws,{type:'call-incoming',call:room.activeCall});
   setTimeout(()=>{ if(room.activeCall && room.activeCall.status!=='active'){ room.activeCall=null; for(const p of room.players.values()) send(p.ws,{type:'call-missed'}); } },30000);
 }
-function join(ws,room,name) {
+function join(ws,room,name,telegramId=null) {
   const id=crypto.randomUUID(); const clean=String(name||'Следователь').trim().slice(0,24)||'Следователь';
-  ws.room=room; ws.playerId=id; const isHost=!room.hostId; if(isHost)room.hostId=id; room.players.set(id,{id,name:clean,ws,ready:false});
+  ws.room=room; ws.playerId=id; const isHost=!room.hostId; if(isHost)room.hostId=id; room.players.set(id,{id,name:clean,telegramId,ws,ready:false});
   send(ws,{type:'joined',id,name:clean,code:room.code}); broadcast(room);
 
 }
