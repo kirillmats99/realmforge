@@ -120,6 +120,10 @@ wss.on('connection', ws => {
       if (players.length!==2) return send(ws,{type:'error',message:'Сначала дождитесь второго игрока.'});
       if (!players.every(p=>p.ready)) return send(ws,{type:'error',message:'Оба игрока должны подтвердить готовность.'});
       room.started=true; room.sceneIndex=0; room.introComplete=false; broadcast(room);
+    } else if (msg.type==='comic-prev') {
+      if (!room.started || room.introComplete || player.id!==room.hostId) return;
+      room.sceneIndex=Math.max(0,room.sceneIndex-1);
+      broadcast(room);
     } else if (msg.type==='comic-next') {
       if (!room.started || room.introComplete || player.id!==room.hostId) return;
       room.sceneIndex=Math.min(6,room.sceneIndex+1);
