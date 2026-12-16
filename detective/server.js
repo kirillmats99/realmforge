@@ -67,7 +67,7 @@ async function telegramApi(method, body) {
 async function configureTelegramWebhook() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const base = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL;
-  if (!token || !base) return;
+  if (!token || !base || !databaseReady) return;
   const url = (base.endsWith('/') ? base.slice(0, -1) : base) + '/telegram-webhook';
   try {
     const info = await (await fetch('https://api.telegram.org/bot' + token + '/getWebhookInfo')).json();
@@ -218,6 +218,7 @@ function resolvePlayerIdentity(msg) {
 const server = http.createServer(async (req, res) => {
   if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, rooms:rooms.size, database:databaseReady})); }
   if (req.url === '/telegram-webhook' && req.method === 'POST') {
+    if (!databaseReady) { res.writeHead(503); return res.end('Database unavailable'); }
     if (req.headers['x-telegram-bot-api-secret-token'] !== webhookSecret()) { res.writeHead(403); return res.end('Forbidden'); }
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > 1000000) { res.writeHead(413); return res.end('Payload too large'); } }
@@ -301,10 +302,16 @@ wss.on('connection', ws => {
       let entitlementId=null;
       if (caseId!=='case_001') {
         if (!databaseReady || !identity.telegramId) return send(ws,{type:'error',message:'Для платного расследования войдите через Telegram и убедитесь, что покупка завершена.'});
-        const claim=await pool.query(
-          'UPDATE lw_case_entitlements SET room_code=$1 WHERE id=(SELECT id FROM lw_case_entitlements WHERE telegram_user_id=$2 AND case_id=$3 AND room_code IS NULL ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id',
-          [code,identity.telegramId,caseId]
-        );
+        let claim;
+        try {
+          claim=await pool.query(
+            'UPDATE lw_case_entitlements SET room_code=$1 WHERE id=(SELECT id FROM lw_case_entitlements WHERE telegram_user_id=$2 AND case_id=$3 AND room_code IS NULL ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id',
+            [code,identity.telegramId,caseId]
+          );
+        } catch (error) {
+          console.error('Could not claim case entitlement:',error.message);
+          return send(ws,{type:'error',message:'Не удалось проверить покупку. Попробуйте ещё раз позже.'});
+        }
         if (!claim.rowCount) return send(ws,{type:'error',message:'У вас нет свободной покупки этого расследования. Откройте магазин.'});
         entitlementId=claim.rows[0].id;
       }
